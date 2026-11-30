@@ -17,6 +17,7 @@ namespace nasral::res
             std::vector<gfx::Vertex> vertices = {};
             std::vector<uint32_t> indices = {};
             std::vector<Surface> materials = {};
+            gfx::MeshSkeletonDesc skeleton = {};
         };
 
         Mesh(Manager* manager, const ResourceId& id, Loader<Data>::Ptr loader);
@@ -32,6 +33,7 @@ namespace nasral::res
         [[nodiscard]] auto vertex_count() const noexcept { return vertex_count_; }
         [[nodiscard]] auto index_count() const noexcept { return index_count_; }
         [[nodiscard]] const auto& surfaces() const noexcept { return surfaces_; }
+        [[nodiscard]] const auto& skeleton() const noexcept { return skeleton_; }
 
         [[nodiscard]] gfx::handles::Mesh render_handles() const;
 
@@ -42,5 +44,6 @@ namespace nasral::res
         uint32_t vertex_count_;
         uint32_t index_count_;
         std::vector<Surface> surfaces_ = {};
+        gfx::MeshSkeletonDesc skeleton_ = {};
     };
 }

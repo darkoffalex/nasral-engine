@@ -639,7 +639,9 @@ namespace nasral::gfx
         const uint32_t index_offset,
         const uint32_t index_count,
         const uint32_t obj_uniform_idx,
-        const uint32_t mat_uniform_idx)
+        const uint32_t mat_uniform_idx,
+        const uint32_t skeleton_index,
+        const uint32_t skeleton_bone_count)
     {
         ENSURE_COMMANDS
         ENSURE_PASS
@@ -650,11 +652,13 @@ namespace nasral::gfx
         // Шаг (с выравниванием) для буфера материалов в шейдерах
         const auto mat_stride = aligned_sbo<biggest_of_t<uniforms::Material>>(vk_device().physical_device());
 
-        // Push-константы - uniform индекс материала и объекта (порядок важен!)
-        const std::array<uint32_t, 3> push_constants{
+        // Push-константы (порядок важен!)
+        const RasterizationPushConstants push_constants{
             mat_uniform_idx,
             obj_uniform_idx,
-            static_cast<uint32_t>(mat_stride)
+            static_cast<uint32_t>(mat_stride),
+            skeleton_index,
+            skeleton_bone_count
         };
 
         // Передать push-константы
@@ -663,7 +667,7 @@ namespace nasral::gfx
             vk::ShaderStageFlagBits::eVertex|vk::ShaderStageFlagBits::eFragment,
             0,
             sizeof(push_constants),
-            push_constants.data());
+            &push_constants);
 
         // Рисование геометрии
         vk_command_buffer().drawIndexed(index_count, 1, index_offset, 0, 0);

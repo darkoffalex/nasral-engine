@@ -500,10 +500,10 @@ namespace nasral::gfx
 
             // Push-константы layout-а растеризации
             std::vector push_constants{
-                // Индекс объекта и индекс используемого материала
+                // Индексы объекта, материала и скелета, шаг буфера материала и число костей
                 vk::PushConstantRange()
                     .setStageFlags(vk::ShaderStageFlagBits::eVertex|vk::ShaderStageFlagBits::eFragment)
-                    .setSize(sizeof(uint32_t) * 3)
+                    .setSize(sizeof(RasterizationPushConstants))
                     .setOffset(0)
             };
 

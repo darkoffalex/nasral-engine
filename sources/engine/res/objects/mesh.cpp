@@ -44,6 +44,7 @@ namespace nasral::res
             vertex_count_ = static_cast<uint32_t>(data->vertices.size());
             index_count_ = static_cast<uint32_t>(data->indices.size());
             surfaces_ = data->materials;
+            skeleton_ = data->skeleton;
 
             // Рендерер (получить)
             const auto* renderer = subsystem()

@@ -22,6 +22,8 @@ struct VertexInput
     [[vk::location(1)]] float3 normal   : NORMAL;
     [[vk::location(2)]] float2 uv       : TEXCOORD0;
     [[vk::location(3)]] float4 color    : COLOR;
+    [[vk::location(4)]] uint4 bone_indices : BLENDINDICES;
+    [[vk::location(5)]] float4 bone_weight : BLENDWEIGHT;
 };
 
 // Выход вершинного шейдера -> Вход геометрического шейдера
@@ -66,6 +68,8 @@ struct PushConstants
     uint mat_index;
     uint obj_index;
     uint mat_stride;
+    uint skeleton_index;
+    uint skeleton_bone_count;
 };
 [[vk::push_constant]] PushConstants pc_push;
 
@@ -87,6 +91,9 @@ struct ObjectTransforms
     float4x4 normals;
 };
 [[vk::binding(0, 1)]] StructuredBuffer<ObjectTransforms> s_objects;
+
+// Матрицы костей скелетов (set = 5, binding = 0)
+[[vk::binding(0, 5)]] StructuredBuffer<float4x4> s_mesh_skeletons;
 
 // Параметры материала (set = 2, binding = 0)
 [[vk::binding(0, 2)]] ByteAddressBuffer s_materials;

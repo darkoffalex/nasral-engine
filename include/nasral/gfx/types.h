@@ -1,7 +1,10 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
+#include <string>
 #include <variant>
+#include <vector>
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <vulkan/vulkan.hpp>
@@ -31,6 +34,36 @@ namespace nasral::gfx
         glm::vec3 normal;
         glm::vec2 uv;
         glm::vec4 color;
+        glm::uvec4 bone_indices;
+        glm::vec4 bone_weight;
+    };
+
+    struct MeshSkeletonNodeDesc
+    {
+        std::string name;
+        int32_t parent_index = -1;
+        glm::mat4 bind_local_transform = glm::mat4(1.0f);
+    };
+
+    struct MeshSkeletonBoneDesc
+    {
+        uint32_t node_index = 0;
+        glm::mat4 inverse_bind_matrix = glm::mat4(1.0f);
+    };
+
+    struct MeshSkeletonDesc
+    {
+        std::vector<MeshSkeletonNodeDesc> nodes;
+        std::vector<MeshSkeletonBoneDesc> bones;
+    };
+
+    struct RasterizationPushConstants
+    {
+        uint32_t mat_index;
+        uint32_t obj_index;
+        uint32_t mat_stride;
+        uint32_t skeleton_index;
+        uint32_t skeleton_bone_count;
     };
 
     typedef std::tuple<

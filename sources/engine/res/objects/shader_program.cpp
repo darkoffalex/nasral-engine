@@ -110,7 +110,7 @@ namespace nasral::res
 
         // Описываем атрибуты вершин
         // Для каждого атрибута можно указать, к какому буферу он относится (binding)
-        std::array<vk::VertexInputAttributeDescription, 4> vertex_input_attributes = {
+        std::array<vk::VertexInputAttributeDescription, 6> vertex_input_attributes = {
             // Положение
             vk::VertexInputAttributeDescription()
             .setLocation(0)
@@ -137,7 +137,21 @@ namespace nasral::res
             .setLocation(3)
             .setBinding(0)
             .setFormat(vk::Format::eR32G32B32A32Sfloat)
-            .setOffset(offsetof(gfx::Vertex, color))
+            .setOffset(offsetof(gfx::Vertex, color)),
+
+            // Индексы костей
+            vk::VertexInputAttributeDescription()
+            .setLocation(4)
+            .setBinding(0)
+            .setFormat(vk::Format::eR32G32B32A32Uint)
+            .setOffset(offsetof(gfx::Vertex, bone_indices)),
+
+            // Веса костей
+            vk::VertexInputAttributeDescription()
+            .setLocation(5)
+            .setBinding(0)
+            .setFormat(vk::Format::eR32G32B32A32Sfloat)
+            .setOffset(offsetof(gfx::Vertex, bone_weight))
         };
 
         // Описываем стадию входных данных
