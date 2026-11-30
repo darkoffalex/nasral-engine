@@ -487,6 +487,14 @@ namespace nasral::gfx
                         }
                     },
                     1
+                },
+                // set = 5: (eMeshSkeletonsUBOs)
+                {
+                    {
+                        // Матрицы костей скелетов
+                        {0, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eVertex}
+                    },
+                    1
                 }
             };
 
@@ -770,6 +778,9 @@ namespace nasral::gfx
         // Выделить дескрипторный набор для источников света
         vk_rendering_d_sets_[UniformRasterDSetType::eLightUBOs] =
             std::move(ul_rasterize->allocate_sets(static_cast<size_t>(UniformRasterDSetType::eLightUBOs), 1).front());
+        // Выделить дескрипторный набор для матриц костей скелетов
+        vk_rendering_d_sets_[UniformRasterDSetType::eMeshSkeletonsUBOs] =
+            std::move(ul_rasterize->allocate_sets(static_cast<size_t>(UniformRasterDSetType::eMeshSkeletonsUBOs), 1).front());
 
         // Выделить дескрипторные наборы пост-процессинга (текстуры кадровых буферов)
         auto pp_sets = ul_screen_pass->allocate_sets(static_cast<size_t>(UniformScreenDSetType::eFrameTextures), config().max_frames_in_flight);
@@ -802,6 +813,13 @@ namespace nasral::gfx
             vk_uniform_buffers_[UniformBufferType::eObjects] = std::make_unique<vk::utils::Buffer>(
                 vk_device_.get(),
                 size_align(sizeof(uniforms::Object), sbo_alignment) * kMaxObjects,
+                vk::BufferUsageFlagBits::eStorageBuffer,
+                vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
+
+            // Выделить uniform буфер для матриц костей скелетов
+            vk_uniform_buffers_[UniformBufferType::eMeshSkeletons] = std::make_unique<vk::utils::Buffer>(
+                vk_device_.get(),
+                sizeof(glm::mat4) * kMaxMeshSkeletonBones * kMaxMeshSkeletons,
                 vk::BufferUsageFlagBits::eStorageBuffer,
                 vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
@@ -882,6 +900,22 @@ namespace nasral::gfx
                 .setPBufferInfo(&buffer_infos.back()));
         }
 
+        // Матрицы костей скелетов (set = UniformRasterDSetType::eMeshSkeletonsUBOs, binding = 0)
+        {
+            buffer_infos.emplace_back(vk::DescriptorBufferInfo()
+                .setBuffer(vk_uniform_buffers_[UniformBufferType::eMeshSkeletons]->vk_buffer())
+                .setOffset(0)
+                .setRange(sizeof(glm::mat4) * kMaxMeshSkeletonBones * kMaxMeshSkeletons));
+
+            writes.emplace_back(vk::WriteDescriptorSet()
+                .setDstSet(vk_rendering_d_sets_[UniformRasterDSetType::eMeshSkeletonsUBOs].get())
+                .setDstBinding(0)
+                .setDstArrayElement(0)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setPBufferInfo(&buffer_infos.back()));
+        }
+
         // Параметры материалов (set = UniformRasterDSetType::eMaterialUBOs, binding = 0)
         {
             buffer_infos.emplace_back(vk::DescriptorBufferInfo()
@@ -952,6 +986,7 @@ namespace nasral::gfx
         // Подготовить uniform буферы к записи (разметка памяти)
         vk_uniform_buffers_[UniformBufferType::eView]->map_unsafe();
         vk_uniform_buffers_[UniformBufferType::eObjects]->map_unsafe();
+        vk_uniform_buffers_[UniformBufferType::eMeshSkeletons]->map_unsafe();
         vk_uniform_buffers_[UniformBufferType::eMaterials]->map_unsafe();
         vk_uniform_buffers_[UniformBufferType::eScreenPasses]->map_unsafe();
         vk_uniform_buffers_[UniformBufferType::eLightSources]->map_unsafe();

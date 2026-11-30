@@ -16,6 +16,7 @@ namespace nasral::gfx
         , renderer_(std::make_unique<Renderer>(e, config))
         , ecs_system_(std::make_unique<System>(this))
         , object_ubo_ids_(kMaxObjects)
+        , mesh_skeleton_ubo_ids_(kMaxMeshSkeletons)
         , material_ubo_ids_(kMaxMaterials)
         , screen_pass_ubo_ids_(kMaxScreenPasses)
         , light_ubo_ids_(kMaxLights)
@@ -106,6 +107,21 @@ namespace nasral::gfx
             sbo_offset<uniforms::Object>(pd, index),
             aligned_sbo<uniforms::Object>(pd),
             &uniforms);
+    }
+
+    void Manager::update_mesh_skeleton_bone(
+        const uint32_t skeleton_index,
+        const uint32_t bone_index,
+        const glm::mat4& transform) const
+    {
+        assert(skeleton_index < kMaxMeshSkeletons);
+        assert(bone_index < kMaxMeshSkeletonBones);
+
+        const auto& ubo = renderer()->vk_uniform_buffer(UniformBufferType::eMeshSkeletons);
+        assert(ubo.is_mapped());
+
+        const auto offset = sizeof(glm::mat4) * (skeleton_index * kMaxMeshSkeletonBones + bone_index);
+        ubo.update_mapped(offset, sizeof(glm::mat4), &transform);
     }
 
     void Manager::update_mat_uniforms(const uniforms::Material &uniforms, const uint32_t index) const {

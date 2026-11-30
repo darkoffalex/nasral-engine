@@ -341,7 +341,8 @@ namespace nasral::gfx
             vk_rendering_d_sets_[UniformRasterDSetType::eObjectUBOs].get(),
             vk_rendering_d_sets_[UniformRasterDSetType::eMaterialUBOs].get(),
             vk_rendering_d_sets_[UniformRasterDSetType::eMaterialTextures].get(),
-            vk_rendering_d_sets_[UniformRasterDSetType::eLightUBOs].get()
+            vk_rendering_d_sets_[UniformRasterDSetType::eLightUBOs].get(),
+            vk_rendering_d_sets_[UniformRasterDSetType::eMeshSkeletonsUBOs].get()
         };
         vk_command_buffer().bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipeline_layout, 0, descriptor_sets, {});
     }

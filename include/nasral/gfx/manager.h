@@ -29,6 +29,7 @@ namespace nasral::gfx
 
         void update_cam_uniforms(const uniforms::Camera& uniforms, uint32_t index) const;
         void update_obj_uniforms(const uniforms::Object& uniforms, uint32_t index) const;
+        void update_mesh_skeleton_bone(uint32_t skeleton_index, uint32_t bone_index, const glm::mat4& transform) const;
         void update_mat_uniforms(const uniforms::Material& uniforms, uint32_t index) const;
         void update_mat_textures(const TextureBindingInfo& info, uint32_t index) const;
         void update_screen_pass_uniforms(const uniforms::ScreenPass& uniforms, uint32_t index) const;
@@ -53,6 +54,7 @@ namespace nasral::gfx
         [[nodiscard]] System* ecs_system() const noexcept{ return ecs_system_.get(); }
 
         [[nodiscard]] auto& object_ubo_ids(){ return object_ubo_ids_; }
+        [[nodiscard]] auto& mesh_skeleton_ubo_ids(){ return mesh_skeleton_ubo_ids_; }
         [[nodiscard]] auto& material_ubo_ids(){ return material_ubo_ids_; }
         [[nodiscard]] auto& screen_pass_ubo_ids(){ return screen_pass_ubo_ids_; }
         [[nodiscard]] auto& light_ubo_ids(){ return light_ubo_ids_; }
@@ -67,8 +69,9 @@ namespace nasral::gfx
         /// ECS-система
         System::Ptr ecs_system_;
 
-        /// Пулы индексов для объектов, материалов, экранных проходов, источников света
+        /// Пулы индексов для объектов, скелетов, материалов, экранных проходов, источников света
         IndexPool<> object_ubo_ids_;
+        IndexPool<> mesh_skeleton_ubo_ids_;
         IndexPool<> material_ubo_ids_;
         IndexPool<> screen_pass_ubo_ids_;
         IndexPool<> light_ubo_ids_;

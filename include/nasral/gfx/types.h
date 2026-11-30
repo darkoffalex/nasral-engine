@@ -17,6 +17,8 @@ namespace nasral::gfx
     constexpr uint32_t kMaxMaterials = 128;
     constexpr uint32_t kMaxScreenPasses = 8;
     constexpr uint32_t kMaxMeshMaterials = 5;
+    constexpr uint32_t kMaxMeshSkeletonBones = 32;
+    constexpr uint32_t kMaxMeshSkeletons = 64;
     constexpr uint32_t kMaxLights = 64;
     constexpr uint32_t kMaxFramesInFlight = 6;
     constexpr uint32_t kMaxSwapChainImages = 6;
@@ -43,6 +45,7 @@ namespace nasral::gfx
         eMaterialUBOs,
         eMaterialTextures,
         eLightUBOs,
+        eMeshSkeletonsUBOs,
         TOTAL
     };
 
@@ -62,6 +65,7 @@ namespace nasral::gfx
         eScreenPasses,
         eLightSources,
         eLightSourcesActive,
+        eMeshSkeletons,
         TOTAL
     };
 
