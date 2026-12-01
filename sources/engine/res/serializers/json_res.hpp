@@ -33,6 +33,7 @@ namespace nasral::res
                     mlp.generate_tangents = lp.value("generate_tangents", mlp.generate_tangents);
                     mlp.generate_normals = lp.value("generate_normals", mlp.generate_normals);
                     mlp.winding_order_ccw = lp.value("winding_order_ccw", mlp.winding_order_ccw);
+                    mlp.load_skeleton_data = lp.value("load_skeleton_data", mlp.load_skeleton_data);
                     params = mlp;
                     break;
                 }
@@ -75,7 +76,8 @@ namespace nasral::res
                     j["load_params"] = {
                         {"generate_tangents", p.generate_tangents},
                         {"generate_normals", p.generate_normals},
-                        {"winding_order_ccw", p.winding_order_ccw}
+                        {"winding_order_ccw", p.winding_order_ccw},
+                        {"load_skeleton_data", p.load_skeleton_data},
                     };
                 }
                 else if constexpr (std::is_same_v<T, ShaderLoadParams>)

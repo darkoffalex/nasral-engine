@@ -35,26 +35,7 @@ namespace nasral::gfx
         glm::vec2 uv;
         glm::vec4 color;
         glm::uvec4 bone_indices;
-        glm::vec4 bone_weight;
-    };
-
-    struct MeshSkeletonNodeDesc
-    {
-        std::string name;
-        int32_t parent_index = -1;
-        glm::mat4 bind_local_transform = glm::mat4(1.0f);
-    };
-
-    struct MeshSkeletonBoneDesc
-    {
-        uint32_t node_index = 0;
-        glm::mat4 inverse_bind_matrix = glm::mat4(1.0f);
-    };
-
-    struct MeshSkeletonDesc
-    {
-        std::vector<MeshSkeletonNodeDesc> nodes;
-        std::vector<MeshSkeletonBoneDesc> bones;
+        glm::vec4 bone_weights;
     };
 
     struct RasterizationPushConstants
@@ -419,6 +400,25 @@ namespace nasral::gfx
         {
             glm::float32 bright_threshold = 1.0f;
         } effects_settings;
+    };
+
+    struct MeshSkeletonNodeDesc
+    {
+        std::string name;
+        int32_t parent_index = -1;
+        glm::mat4 bind_local_transform = glm::mat4(1.0f);
+    };
+
+    struct MeshSkeletonBoneDesc
+    {
+        uint32_t node_index = 0;
+        glm::mat4 inverse_bind_matrix = glm::mat4(1.0f);
+    };
+
+    struct MeshSkeletonDesc
+    {
+        std::vector<MeshSkeletonNodeDesc> nodes;
+        std::vector<MeshSkeletonBoneDesc> bones;
     };
 
     struct Config

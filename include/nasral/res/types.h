@@ -73,6 +73,7 @@ namespace nasral::res
         bool generate_tangents = false;
         bool generate_normals = false;
         bool winding_order_ccw = false;
+        bool load_skeleton_data = false;
     };
 
     struct ShaderLoadParams

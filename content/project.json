@@ -155,7 +155,7 @@
     {"type": "eMesh", "path": "meshes/chess/chess.obj", "load_params": {"generate_tangents": false, "generate_normals": false, "winding_order_ccw": false}},
     {"type": "eMesh", "path": "meshes/chair1/chair1.obj", "load_params": {"generate_tangents": false, "generate_normals": false, "winding_order_ccw": false}},
     {"type": "eMesh", "path": "meshes/room/room_fc.obj", "load_params": {"generate_tangents": false, "generate_normals": false, "winding_order_ccw": false}},
-    {"type": "eMesh", "path": "meshes/creature/creature.glb", "load_params": {"generate_tangents": false, "generate_normals": false, "winding_order_ccw": false}},
+    {"type": "eMesh", "path": "meshes/creature/creature.glb", "load_params": {"generate_tangents": false, "generate_normals": false, "winding_order_ccw": false, "load_skeleton_data": true}},
 
     {"type": "eScene", "path": "scenes/hallway.json", "load_params": {}},
     {"type": "eScene", "path": "scenes/barrels.json", "load_params": {}},

@@ -151,7 +151,7 @@ namespace nasral::res
             .setLocation(5)
             .setBinding(0)
             .setFormat(vk::Format::eR32G32B32A32Sfloat)
-            .setOffset(offsetof(gfx::Vertex, bone_weight))
+            .setOffset(offsetof(gfx::Vertex, bone_weights))
         };
 
         // Описываем стадию входных данных
