@@ -38,6 +38,7 @@ namespace nasral::scn
             , const NodeDesc& desc);
 
         [[nodiscard]] const ecs::EntityId& material(size_t index = 0) const;
+        [[nodiscard]] const ecs::EntityId& skeleton() const;
         [[nodiscard]] const res::ResourceId& mesh_resource() const;
         [[nodiscard]] const res::Status& mesh_resource_status() const;
         [[nodiscard]] bool is_dynamic() const;
@@ -45,7 +46,8 @@ namespace nasral::scn
         void set_position(const glm::vec3& position) const;
         void set_rotation(const glm::vec3& rotation) const;
         void set_scale(const glm::vec3& scale) const;
-        void set_material(const ecs::EntityId& material, size_t index = 0) const;
+        void set_material(const ecs::EntityId& material, size_t index = 0);
+        void set_skeleton(const ecs::EntityId& skeleton);
         void set_mesh_resource(const res::ResourceId& resource_id) const;
         void reset_materials() const;
         void reset_mesh_resource() const;

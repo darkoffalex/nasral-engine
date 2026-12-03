@@ -37,11 +37,13 @@ namespace nasral::scn
         // Уничтожение узлов
         update_mesh_destroy();
         update_light_destroy();
+        update_skeleton_destroy();
     }
 
     void System::on_finalize() const{
         update_mesh_destroy();
         update_light_destroy();
+        update_skeleton_destroy();
         log_info("ECS-system finalized");
     }
 
@@ -229,7 +231,7 @@ namespace nasral::scn
             engine()->gfx()->object_ubo_ids().release(ui.index);
 
             // Уменьшить кол-во ссылок на entity материалов
-            auto& [materials, requested] = engine()->ecs()->get_component<MeshComponent>(e);
+            auto& [materials, requested, skeleton] = engine()->ecs()->get_component<MeshComponent>(e);
             for (size_t i = 0; i < materials.size(); ++i){
                 if (!requested[i]) continue;
                 if (!engine()->ecs()->is_valid(materials[i])) continue;
@@ -258,6 +260,30 @@ namespace nasral::scn
             Destroy>())
         {
             engine()->gfx()->light_ubo_ids().release(ui.index);
+        }
+    }
+
+    void System::update_skeleton_destroy() const
+    {
+        // Алиасы компонентов
+        using Node      = NodeComponent;
+        using Skeleton  = MeshSkeletonComponent;
+        using UniformId = gfx::UniformIndexComponent;
+        using Destroy   = ecs::DestroyComponent;
+
+        // Пройти по всем скелетам, помеченным к удалению.
+        // Предполагается, что в конце update-итерации сущность будет удалена (повторной обработки не случится)
+        for (const auto& [e, n, s, ui, d_tag] : engine()->ecs()->view<
+            Node,
+            Skeleton,
+            UniformId,
+            Destroy>())
+        {
+            // Освободить UBO-индекс
+            engine()->gfx()->mesh_skeleton_ubo_ids().release(ui.index);
+
+            // Пометить для освобождения ресурсов
+            engine()->ecs()->add_components_immediate<res::ReleaseComponent>(e, {});
         }
     }
 

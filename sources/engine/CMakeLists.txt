@@ -49,6 +49,7 @@ add_library(Engine OBJECT
         scn/entities/node.cpp
         scn/entities/spatial.cpp
         scn/entities/mesh.cpp
+        scn/entities/mesh_skeleton.cpp
         scn/entities/camera.cpp
         scn/entities/light.cpp
         scn/system.cpp

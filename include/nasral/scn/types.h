@@ -13,58 +13,11 @@ namespace nasral::scn
         eSpatial,
         eCamera,
         eMesh,
+        eMeshSkeleton,
         eSprite,
         eLight,
         TOTAL
     };
-
-    namespace data
-    {
-        struct DummyNodeView
-        {
-            const UniqueId& uid;
-            const std::string& name;
-            const NodeType& type;
-        };
-
-        struct SpatialNodeView : DummyNodeView
-        {
-            const glm::vec3& position;
-            const glm::vec3& rotation;
-            const glm::vec3& scale;
-        };
-
-        struct CameraNodeView : SpatialNodeView
-        {
-            const gfx::ViewType view_type;
-            const glm::float32_t& fov;
-            const glm::float32_t& aspect;
-            const glm::float32_t& near;
-            const glm::float32_t& far;
-        };
-
-        struct LightNodeView : SpatialNodeView
-        {
-            const gfx::LightType& light_type;
-            const glm::float32_t& intensity;
-            const glm::float32_t& radius;
-            const glm::float32& quadratic;
-            const glm::vec4& color;
-        };
-
-        struct MeshNodeView : SpatialNodeView
-        {
-            const ecs::EntityIds<gfx::kMaxMeshMaterials>& materials;
-        };
-
-        using NodeView = std::variant<
-            DummyNodeView,
-            SpatialNodeView,
-            CameraNodeView,
-            MeshNodeView,
-            LightNodeView
-        >;
-    }
 
     struct NodeDesc
     {
@@ -106,7 +59,14 @@ namespace nasral::scn
             bool dynamic = false;
             std::vector<UniqueId> materials;
             std::string mesh_path = {};
+            std::optional<UniqueId> skeleton = std::nullopt;
         } mesh = {};
+
+        struct
+        {
+            bool dynamic = false;
+            std::string mesh_path = {};
+        } skeleton = {};
     };
 
     template<typename ViewType>

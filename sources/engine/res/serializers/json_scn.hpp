@@ -52,6 +52,19 @@ namespace nasral::scn
             desc.mesh.dynamic = mesh.value("dynamic", desc.mesh.dynamic);
             desc.mesh.materials = mesh.value("materials", desc.mesh.materials);
             desc.mesh.mesh_path = mesh.value("mesh_path", desc.mesh.mesh_path);
+
+            if (mesh.contains("skeleton") && !mesh.at("skeleton").empty()) {
+                desc.mesh.skeleton = mesh.value("skeleton", UniqueId{});
+            }else {
+                desc.mesh.skeleton = std::nullopt;
+            }
+        }
+
+        if (j.contains("skeleton") && j.at("skeleton").is_object())
+        {
+            const auto& skeleton = j.at("skeleton");
+            desc.skeleton.dynamic = skeleton.value("dynamic", desc.skeleton.dynamic);
+            desc.skeleton.mesh_path = skeleton.value("mesh_path", desc.skeleton.mesh_path);
         }
     }
 
@@ -87,7 +100,12 @@ namespace nasral::scn
             {"mesh", {
                 {"dynamic", desc.mesh.dynamic},
                 {"materials", desc.mesh.materials},
-                {"mesh_path", desc.mesh.mesh_path}
+                {"mesh_path", desc.mesh.mesh_path},
+                {"skeleton", desc.mesh.skeleton.has_value() ? desc.mesh.skeleton.value().to_string() : ""}
+            }},
+            {"skeleton", {
+                {"dynamic", desc.skeleton.dynamic},
+                {"mesh_path", desc.skeleton.mesh_path}
             }}
         };
     }

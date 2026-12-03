@@ -54,8 +54,12 @@ namespace nasral::ecs
         scn::SpatialComponent,
         scn::ViewComponent,
         scn::MeshComponent,
-        scn::LightComponent
+        scn::LightComponent,
+        scn::MeshSkeletonComponent
     >;
+
+    using MeshSkeletonComponent = scn::MeshSkeletonComponent;
+    using MesSkeletonComponent = scn::MeshSkeletonComponent;
 
     // Проверка типов компонентов на соответствие требования (на этапе компиляции)
     static_assert(

@@ -32,7 +32,18 @@ namespace nasral::scn
     {
         ecs::EntityIds<gfx::kMaxMeshMaterials> materials = {};
         std::array<bool, gfx::kMaxMeshMaterials> materials_requested = {false};
+        ecs::EntityId skeleton = ecs::EntityId::invalid();
     };
+
+    struct MeshSkeletonComponent
+    {
+        std::array<gfx::MeshSkeletonNodeDesc, gfx::kMaxMeshSkeletonNodes> nodes = {};
+        std::array<gfx::MeshSkeletonBoneDesc, gfx::kMaxMeshSkeletonBones> bones = {};
+        uint32_t node_count = 0;
+        uint32_t bone_count = 0;
+    };
+
+    using MesSkeletonComponent = MeshSkeletonComponent;
 
     struct LightComponent
     {

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include <nasral/scn/entities/mesh.h>
 #include <nasral/scn/entities/spatial.h>
+#include <nasral/scn/manager.h>
 #include <nasral/ecs/utils.h>
 #include <nasral/res/manager.h>
 #include <nasral/engine.h>
@@ -27,6 +28,13 @@ namespace nasral::scn
         for (const auto& m_uid : desc.mesh.materials) {
             if (auto mat_e = gfx->find_material(m_uid); mat_e != ecs::EntityId::invalid()) {
                 mesh_c.materials.push_back(mat_e);
+            }
+        }
+
+        // Привязка скелета
+        if (desc.mesh.skeleton.has_value()) {
+            if (const auto skel_e = ecs->engine()->scn()->find(desc.mesh.skeleton.value()); skel_e != ecs::EntityId::invalid()) {
+                mesh_c.skeleton = skel_e;
             }
         }
 
@@ -65,6 +73,11 @@ namespace nasral::scn
         return get<MeshComponent>().materials[index];
     }
 
+    const ecs::EntityId& MeshView::skeleton() const
+    {
+        return get<MeshComponent>().skeleton;
+    }
+
     const res::ResourceId& MeshView::mesh_resource() const
     {
         return get<res::ResourcesComponent>().ids[static_cast<size_t>(ResIndices::eMesh)];
@@ -101,10 +114,10 @@ namespace nasral::scn
         }
     }
 
-    void MeshView::set_material(const ecs::EntityId& material, const size_t index) const
+    void MeshView::set_material(const ecs::EntityId& material, const size_t index)
     {
         // Компонент меша (материалы и статус запроса материала)
-        auto& [materials, requested] = engine()->ecs()->get_component<MeshComponent>(id());
+        auto& [materials, requested, skeleton] = get<MeshComponent>();
         assert(index < materials.size());
         assert(engine()->ecs()->is_valid(material));
 
@@ -116,6 +129,11 @@ namespace nasral::scn
 
         // Задать новый материал
         materials[index] = material;
+    }
+
+    void MeshView::set_skeleton(const ecs::EntityId& skeleton)
+    {
+        get<MeshComponent>().skeleton = skeleton;
     }
 
     void MeshView::set_mesh_resource(const res::ResourceId& resource_id) const
@@ -147,7 +165,7 @@ namespace nasral::scn
 
     void MeshView::reset_materials() const
     {
-        auto& [materials, requested] = engine()->ecs()->get_component<MeshComponent>(id());
+        auto& [materials, requested, skeleton] = engine()->ecs()->get_component<MeshComponent>(id());
         for (size_t i = 0; i < materials.size(); ++i){
             if (!requested[i]) continue;
             if (!engine()->ecs()->is_valid(materials[i])) continue;

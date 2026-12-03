@@ -7,6 +7,7 @@
 #include <nasral/scn/entities/node.h>
 #include <nasral/scn/entities/spatial.h>
 #include <nasral/scn/entities/mesh.h>
+#include <nasral/scn/entities/mesh_skeleton.h>
 #include <nasral/scn/entities/camera.h>
 #include <nasral/scn/entities/light.h>
 
@@ -101,6 +102,12 @@ namespace nasral::scn
             }
             case NodeType::eLight: {
                 const auto node = NodeSpawner<LightView>::spawn(engine()->ecs(), desc);
+                assert(node.has_value() && "Invalid node spawned");
+                node_entity = node->id();
+                break;
+            }
+            case NodeType::eMeshSkeleton: {
+                const auto node = NodeSpawner<MeshSkeletonView>::spawn(engine()->ecs(), desc);
                 assert(node.has_value() && "Invalid node spawned");
                 node_entity = node->id();
                 break;

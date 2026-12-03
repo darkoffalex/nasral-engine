@@ -21,6 +21,7 @@ namespace nasral::gfx
     constexpr uint32_t kMaxScreenPasses = 8;
     constexpr uint32_t kMaxMeshMaterials = 5;
     constexpr uint32_t kMaxMeshSkeletonBones = 32;
+    constexpr uint32_t kMaxMeshSkeletonNodes = 64;
     constexpr uint32_t kMaxMeshSkeletons = 64;
     constexpr uint32_t kMaxLights = 64;
     constexpr uint32_t kMaxFramesInFlight = 6;
