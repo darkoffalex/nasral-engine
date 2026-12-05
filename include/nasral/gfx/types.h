@@ -55,6 +55,13 @@ namespace nasral::gfx
         TOTAL
     };
 
+    enum class UniformRaytracingDSetType : uint32_t
+    {
+        eViewUBO = 0,
+        eRayTracingContext,
+        TOTAL
+    };
+
     enum class UniformBufferType : uint32_t
     {
         eView = 0,

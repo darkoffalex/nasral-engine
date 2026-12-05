@@ -282,9 +282,14 @@ namespace nasral::gfx
             vk::FormatFeatureFlagBits::eTransferDst |
             vk::FormatFeatureFlagBits::eBlitSrc |
             vk::FormatFeatureFlagBits::eBlitDst |
-            vk::FormatFeatureFlagBits::eSampledImageFilterLinear))
+            vk::FormatFeatureFlagBits::eSampledImageFilterLinear |
+            vk::FormatFeatureFlagBits::eStorageImage))
         {
-            throw std::runtime_error("Configured offscreen color format does not support required attachment sampling");
+            throw std::runtime_error("Configured offscreen color format does not support required image usage");
+        }
+
+        if (config().offscreen_color_format != vk::Format::eR16G16B16A16Sfloat) {
+            throw std::runtime_error("Raytracing color output expects VK_FORMAT_R16G16B16A16_SFLOAT");
         }
 
         // Убеждаемся, что разрешение рендеринга не равно нулю
@@ -324,6 +329,11 @@ namespace nasral::gfx
 
             // Как используется вложение кадра
             auto usage = is_depth ? depth_usage : color_usage;
+            if (type == FrameAttachmentType::eColor ||
+                type == FrameAttachmentType::eGeometry ||
+                type == FrameAttachmentType::eNormal) {
+                usage |= vk::ImageUsageFlagBits::eStorage;
+            }
 
             const bool is_screen_fx = (
                 type == FrameAttachmentType::eBloom ||
@@ -594,6 +604,34 @@ namespace nasral::gfx
                 set_layouts,
                 push_constants);
         }
+
+        // eRaytracing
+        {
+            std::vector<vk::utils::UniformLayout::SetLayoutInfo> set_layouts =
+            {
+                // set = 0: (eViewUBO)
+                {
+                    {
+                        {0, 1, vk::DescriptorType::eUniformBuffer, vk::ShaderStageFlagBits::eRaygenKHR}
+                    },
+                    1
+                },
+                // set = 1: (eRayTracingContext)
+                {
+                    {
+                        {0, 1, vk::DescriptorType::eAccelerationStructureKHR, vk::ShaderStageFlagBits::eRaygenKHR},
+                        {1, 1, vk::DescriptorType::eStorageImage, vk::ShaderStageFlagBits::eRaygenKHR},
+                        {2, 1, vk::DescriptorType::eStorageImage, vk::ShaderStageFlagBits::eRaygenKHR},
+                        {3, 1, vk::DescriptorType::eStorageImage, vk::ShaderStageFlagBits::eRaygenKHR}
+                    },
+                    config().max_frames_in_flight
+                }
+            };
+
+            vk_uniform_layouts_[ShaderProgramType::eRaytracing] = std::make_unique<vk::utils::UniformLayout>(
+                vk_device_,
+                set_layouts);
+        }
     }
 
     /**
@@ -717,7 +755,7 @@ namespace nasral::gfx
             );
     }
 
-    void Renderer::init_vk_framebuffer_bindings()
+    void Renderer::init_vk_screen_framebuffer_bindings()
     {
         // Текстурные семплеры должны быть готовы к этому этапу
         assert(vk_texture_samplers_[TextureSamplerType::eLinear] && "Linear clamp texture sampler is not initialized");
@@ -760,6 +798,38 @@ namespace nasral::gfx
         END_FOREACH
     }
 
+    void Renderer::init_vk_rt_framebuffer_bindings()
+    {
+        constexpr std::array rt_attachments{
+            FrameAttachmentType::eColor,
+            FrameAttachmentType::eGeometry,
+            FrameAttachmentType::eNormal
+        };
+
+        FOREACH_FRAME
+        auto& rt_context_set = vk_raytracing_d_sets_per_frame_[FRAME];
+        std::array<vk::DescriptorImageInfo, rt_attachments.size()> rt_image_infos{};
+        std::array<vk::WriteDescriptorSet, rt_attachments.size()> rt_writes{};
+        for (size_t i = 0; i < rt_attachments.size(); ++i)
+        {
+            const auto type = rt_attachments[i];
+            auto& image_info = rt_image_infos[i];
+            auto& write = rt_writes[i];
+
+            image_info.setImageView(vk_offscreen_images_[type][FRAME]->render_attachment_view())
+                .setImageLayout(vk::ImageLayout::eGeneral);
+
+            write.setDstSet(rt_context_set.get())
+                .setDstBinding(static_cast<uint32_t>(i + 1))
+                .setDstArrayElement(0)
+                .setDescriptorType(vk::DescriptorType::eStorageImage)
+                .setDescriptorCount(1)
+                .setImageInfo(image_info);
+        }
+        vk_device_->logical_device().updateDescriptorSets(rt_writes, {});
+        END_FOREACH
+    }
+
     void Renderer::init_vk_tlas_bindings()
     {
         // Связать структуры ускорения трассировки лучей верхнего уровня с вложениями дескрипторных наборов растеризации (ray query)
@@ -785,7 +855,10 @@ namespace nasral::gfx
              .setDescriptorCount(1);
 
         // Обновляем дескрипторный набор на логическом устройстве
-        vk_device_->logical_device().updateDescriptorSets({write}, {});
+        auto rt_write = write;
+        rt_write.setDstSet(vk_raytracing_d_sets_per_frame_[FRAME].get());
+
+        vk_device_->logical_device().updateDescriptorSets({write, rt_write}, {});
         END_FOREACH
     }
 
@@ -862,15 +935,19 @@ namespace nasral::gfx
         // Получить необходимые объекты (пул, макеты наборов)
         const auto& ul_rasterize = vk_uniform_layouts_[ShaderProgramType::eRasterization];
         const auto& ul_screen_pass = vk_uniform_layouts_[ShaderProgramType::eScreenPass];
+        const auto& ul_raytracing = vk_uniform_layouts_[ShaderProgramType::eRaytracing];
 
         assert(ul_rasterize && "Rasterization uniform layout is not initialized");
         assert(ul_screen_pass && "Post-processing uniform layout is not initialized");
+        assert(ul_raytracing && "Raytracing uniform layout is not initialized");
 
         // Выделить дескрипторный набор для камеры (для растеризации и пост-обработки)
         vk_rendering_d_sets_[UniformRasterDSetType::eViewUBO] =
             std::move(ul_rasterize->allocate_sets(static_cast<size_t>(UniformRasterDSetType::eViewUBO), 1).front());
         vk_screen_d_sets_[UniformScreenDSetType::eViewUBO] =
             std::move(ul_screen_pass->allocate_sets(static_cast<size_t>(UniformScreenDSetType::eViewUBO), 1).front());
+        vk_raytracing_d_sets_[UniformRaytracingDSetType::eViewUBO] =
+            std::move(ul_raytracing->allocate_sets(static_cast<size_t>(UniformRaytracingDSetType::eViewUBO), 1).front());
         // Выделить дескрипторный набор для uniform-буферов настроен экранных эффектов
         vk_screen_d_sets_[UniformScreenDSetType::eScreenPassUBOs] =
             std::move(ul_screen_pass->allocate_sets(static_cast<size_t>(UniformScreenDSetType::eScreenPassUBOs), 1).front());
@@ -894,9 +971,12 @@ namespace nasral::gfx
         END_FOREACH
 
         // Выделить дескрипторные наборы трассировки лучей (TLAS) для стадии растеризации
-        auto rt_sets = ul_rasterize->allocate_sets(static_cast<size_t>(UniformRasterDSetType::eRayTracingTLAS), config().max_frames_in_flight);
+        auto raster_tlas_sets = ul_rasterize->allocate_sets(static_cast<size_t>(UniformRasterDSetType::eRayTracingTLAS), config().max_frames_in_flight);
+        // Выделить дескрипторные наборы трассировки лучей (TLAS, буферы вывода) для стадии трассировки лучей
+        auto rt_context_sets = ul_raytracing->allocate_sets(static_cast<size_t>(UniformRaytracingDSetType::eRayTracingContext), config().max_frames_in_flight);
         FOREACH_FRAME
-        vk_rendering_d_sets_per_frame_[FRAME] = std::move(rt_sets[FRAME]);
+        vk_rendering_d_sets_per_frame_[FRAME] = std::move(raster_tlas_sets[FRAME]);
+        vk_raytracing_d_sets_per_frame_[FRAME] = std::move(rt_context_sets[FRAME]);
         END_FOREACH
 
         // Uniform буферы
@@ -981,6 +1061,14 @@ namespace nasral::gfx
 
             writes.emplace_back(vk::WriteDescriptorSet()
                 .setDstSet(vk_screen_d_sets_[UniformScreenDSetType::eViewUBO].get())
+                .setDstBinding(0)
+                .setDstArrayElement(0)
+                .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                .setDescriptorCount(1)
+                .setPBufferInfo(&buffer_infos.back()));
+
+            writes.emplace_back(vk::WriteDescriptorSet()
+                .setDstSet(vk_raytracing_d_sets_[UniformRaytracingDSetType::eViewUBO].get())
                 .setDstBinding(0)
                 .setDstArrayElement(0)
                 .setDescriptorType(vk::DescriptorType::eUniformBuffer)
@@ -1198,8 +1286,9 @@ namespace nasral::gfx
             vk_render_finished_semaphore_.emplace_back(vk_device_->logical_device().createSemaphoreUnique(vk::SemaphoreCreateInfo{}));
         }
 
-        // Связать кадровые (offscreen) буферами с дескрипторами пост-процессинга
-        init_vk_framebuffer_bindings();
+        // Связать кадровые (offscreen) буферы с дескрипторами экранных и RT-проходов
+        init_vk_screen_framebuffer_bindings();
+        init_vk_rt_framebuffer_bindings();
 
         // Включить рендеринг
         is_active_ = true;

@@ -78,7 +78,7 @@ namespace nasral::run
         }
     }
 
-    void Manager::on_res_mandatory_loaded(const evt::Arg& arg){
+    void Manager::on_res_mandatory_loaded([[maybe_unused]] const evt::Arg& arg){
         state_.set(StateFlags::eMandatoryResourcesLoaded);
         log_info("Mandatory resources loaded");
     }

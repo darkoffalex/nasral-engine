@@ -74,11 +74,12 @@ namespace nasral::gfx
         init_vk_uniforms();
         log_info("Vulkan: Uniforms initialized.");
 
-        init_vk_framebuffer_bindings();
-        log_info("Vulkan: Framebuffer attachments bound to post-processing descriptor sets.");
+        init_vk_screen_framebuffer_bindings();
+        init_vk_rt_framebuffer_bindings();
+        log_info("Vulkan: Framebuffer attachments bound to screen and raytracing descriptor sets.");
 
         init_vk_tlas_bindings();
-        log_info("Vulkan: TLAS bound to rasterization descriptor sets.");
+        log_info("Vulkan: TLAS bound to rasterization and raytracing descriptor sets.");
 
         init_vk_command_buffers();
         log_info("Vulkan: Command buffers initialized.");

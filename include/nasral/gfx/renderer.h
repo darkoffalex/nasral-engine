@@ -108,6 +108,12 @@ namespace nasral::gfx
         [[nodiscard]] auto& vk_screen_d_set(const UniformScreenDSetType& type) const noexcept{
             return *vk_screen_d_sets_[type];
         }
+        [[nodiscard]] auto& vk_raytracing_d_set(const UniformRaytracingDSetType& type) const noexcept{
+            return *vk_raytracing_d_sets_[type];
+        }
+        [[nodiscard]] auto& vk_raytracing_d_set_per_frame(const size_t frame) const noexcept{
+            return *vk_raytracing_d_sets_per_frame_[frame];
+        }
 
         static VKAPI_ATTR VkBool32 VKAPI_CALL vk_debug_report_callback(
             vk::Flags<vk::DebugReportFlagBitsEXT> flags,
@@ -133,7 +139,8 @@ namespace nasral::gfx
         void init_vk_framebuffers();
         void init_vk_uniform_layouts();
         void init_vk_texture_samplers();
-        void init_vk_framebuffer_bindings();
+        void init_vk_screen_framebuffer_bindings();
+        void init_vk_rt_framebuffer_bindings();
         void init_vk_tlas_bindings();
         void init_vk_tlas();
         void init_vk_uniforms();
@@ -166,10 +173,12 @@ namespace nasral::gfx
         // Дескрипторные наборы для рендеринга и экранного прохода (камера, трансформации, материалы, текстуры объектов)
         EnumArray<UniformRasterDSetType, vk::UniqueDescriptorSet> vk_rendering_d_sets_;
         EnumArray<UniformScreenDSetType, vk::UniqueDescriptorSet> vk_screen_d_sets_;
+        EnumArray<UniformRaytracingDSetType, vk::UniqueDescriptorSet> vk_raytracing_d_sets_;
 
         // Дескрипторные наборы рендеринга и пост-процессинга на кадр (TLAS, текстуры кадровых буферов)
         std::array<vk::UniqueDescriptorSet, kMaxFramesInFlight> vk_rendering_d_sets_per_frame_;
         std::array<vk::UniqueDescriptorSet, kMaxFramesInFlight> vk_screen_d_sets_per_frame_;
+        std::array<vk::UniqueDescriptorSet, kMaxFramesInFlight> vk_raytracing_d_sets_per_frame_;
 
         // Uniform буферы объектов (камера, трансформации, материалы, источники света)
         EnumArray<UniformBufferType, vk::utils::Buffer::Ptr> vk_uniform_buffers_;
