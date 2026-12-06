@@ -612,6 +612,7 @@ namespace nasral::gfx
                 // set = 0: (eViewUBO)
                 {
                     {
+                        // binding 0: Uniform-буфер камеры (матрицы вида и проекции)
                         {0, 1, vk::DescriptorType::eUniformBuffer, vk::ShaderStageFlagBits::eRaygenKHR}
                     },
                     1
@@ -619,10 +620,16 @@ namespace nasral::gfx
                 // set = 1: (eRayTracingContext)
                 {
                     {
+                        // binding 0: TLAS (структура ускорения верхнего уровня для обхода сцены)
                         {0, 1, vk::DescriptorType::eAccelerationStructureKHR, vk::ShaderStageFlagBits::eRaygenKHR},
-                        {1, 1, vk::DescriptorType::eStorageImage, vk::ShaderStageFlagBits::eRaygenKHR},
+                        // binding 1: Буфер описания геометрии мешей сцены (Scene Data / MeshGeometryInfo)
+                        {1, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eRaygenKHR | vk::ShaderStageFlagBits::eClosestHitKHR},
+                        // binding 2: Выходная текстура цвета (Color)
                         {2, 1, vk::DescriptorType::eStorageImage, vk::ShaderStageFlagBits::eRaygenKHR},
-                        {3, 1, vk::DescriptorType::eStorageImage, vk::ShaderStageFlagBits::eRaygenKHR}
+                        // binding 3: Выходная текстура позиций геометрии (Geometry)
+                        {3, 1, vk::DescriptorType::eStorageImage, vk::ShaderStageFlagBits::eRaygenKHR},
+                        // binding 4: Выходная текстура нормалей (Normal)
+                        {4, 1, vk::DescriptorType::eStorageImage, vk::ShaderStageFlagBits::eRaygenKHR}
                     },
                     config().max_frames_in_flight
                 }
@@ -820,7 +827,7 @@ namespace nasral::gfx
                 .setImageLayout(vk::ImageLayout::eGeneral);
 
             write.setDstSet(rt_context_set.get())
-                .setDstBinding(static_cast<uint32_t>(i + 1))
+                .setDstBinding(static_cast<uint32_t>(i + 2))
                 .setDstArrayElement(0)
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
                 .setDescriptorCount(1)
@@ -1034,6 +1041,13 @@ namespace nasral::gfx
                 size_align(sizeof(biggest_of_t<uniforms::ScreenPass>), sbo_alignment) * kMaxScreenPasses,
                 vk::BufferUsageFlagBits::eStorageBuffer,
                 vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
+
+            // Выделить uniform буфер для описания геометрии объектов сцены (трассировка лучей)
+            vk_uniform_buffers_[UniformBufferType::eRTSceneData] = std::make_unique<vk::utils::Buffer>(
+                vk_device_.get(),
+                size_align(sizeof(uniforms::MeshGeometryInfo), sbo_alignment) * kMaxObjects,
+                vk::BufferUsageFlagBits::eStorageBuffer,
+                vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
         }
 
         // Связать дескрипторы и буферы
@@ -1041,8 +1055,8 @@ namespace nasral::gfx
         std::vector<vk::DescriptorBufferInfo> buffer_infos;
 
         // Зарезервировать память контейнеров перед использованием (важно из-за особенностей API!)
-        buffer_infos.reserve(10);
-        writes.reserve(10);
+        buffer_infos.reserve(20);
+        writes.reserve(20 + config().max_frames_in_flight);
 
         // Камера (set = UniformRasterDSetType::eViewUBO|UniformScreenDSetType::eViewUBO, binding = 0)
         {
@@ -1156,6 +1170,24 @@ namespace nasral::gfx
                 .setPBufferInfo(&buffer_infos.back()));
         }
 
+        // Описание геометрии объектов для трассировки лучей (set = UniformRaytracingDSetType::eRayTracingContext, binding = 1)
+        {
+            buffer_infos.emplace_back(vk::DescriptorBufferInfo()
+                .setBuffer(vk_uniform_buffers_[UniformBufferType::eRTSceneData]->vk_buffer())
+                .setOffset(0)
+                .setRange(sizeof(uniforms::MeshGeometryInfo) * kMaxObjects));
+
+            FOREACH_FRAME
+            writes.emplace_back(vk::WriteDescriptorSet()
+                .setDstSet(vk_raytracing_d_sets_per_frame_[FRAME].get())
+                .setDstBinding(1)
+                .setDstArrayElement(0)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setPBufferInfo(&buffer_infos.back()));
+            END_FOREACH
+        }
+
         // Связать дескрипторы с буферами
         vk_device_->logical_device().updateDescriptorSets(writes, {});
 
@@ -1166,6 +1198,7 @@ namespace nasral::gfx
         vk_uniform_buffers_[UniformBufferType::eScreenPasses]->map_unsafe();
         vk_uniform_buffers_[UniformBufferType::eLightSources]->map_unsafe();
         vk_uniform_buffers_[UniformBufferType::eLightSourcesActive]->map_unsafe();
+        vk_uniform_buffers_[UniformBufferType::eRTSceneData]->map_unsafe();
     }
 
     /**

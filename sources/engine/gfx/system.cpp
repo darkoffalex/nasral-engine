@@ -507,6 +507,21 @@ namespace nasral::gfx
                     std::nullopt,
                     ui.index,
                 }, ui.index);
+
+                // Обновить данные геометрии сцены для трассировки лучей
+                const auto& device = engine()->gfx()->renderer()->vk_device().logical_device();
+                uniforms::MeshGeometryInfo geo_info{};
+                geo_info.vertex_buffer_address = device.getBufferAddress(vk::BufferDeviceAddressInfo().setBuffer(mesh_res->vk_vertex_buffer()));
+                geo_info.index_buffer_address = device.getBufferAddress(vk::BufferDeviceAddressInfo().setBuffer(mesh_res->vk_index_buffer()));
+                geo_info.surfaces_count = std::min<uint32_t>(static_cast<uint32_t>(mesh_res->surfaces().size()), kMaxMeshMaterials);
+                for (uint32_t i = 0; i < geo_info.surfaces_count; ++i)
+                {
+                    geo_info.surfaces[i].index_offset = mesh_res->surfaces()[i].index_offset;
+                    geo_info.surfaces[i].index_count = mesh_res->surfaces()[i].index_count;
+                    geo_info.surfaces[i].material_index = mesh_res->surfaces()[i].material_index;
+                    geo_info.surfaces[i].padding = 0;
+                }
+                engine()->gfx()->update_rt_geometry_info(geo_info, ui.index);
             }
             else{
                 // TODO: Fallback

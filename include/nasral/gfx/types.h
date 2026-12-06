@@ -70,6 +70,7 @@ namespace nasral::gfx
         eScreenPasses,
         eLightSources,
         eLightSourcesActive,
+        eRTSceneData,
         TOTAL
     };
 
@@ -315,7 +316,26 @@ namespace nasral::gfx
 
         using ScreenPass = std::variant<ScreenPassAo, ScreenPassBlur, ScreenPassCompositing, ScreenPassEffects>;
 
+        struct SurfaceRange
+        {
+            uint32_t index_offset = 0;
+            uint32_t index_count = 0;
+            uint32_t material_index = 0;
+            uint32_t padding = 0;
+        };
+
+        struct MeshGeometryInfo
+        {
+            uint64_t vertex_buffer_address = 0;
+            uint64_t index_buffer_address = 0;
+            uint32_t surfaces_count = 0;
+            uint32_t padding = 0;
+            SurfaceRange surfaces[kMaxMeshMaterials]{};
+        };
+
         static_assert(sizeof(Camera) % 16 == 0, "Camera size must be multiple of 16 bytes");
+        static_assert(sizeof(SurfaceRange) == 16, "SurfaceRange size must be 16 bytes");
+        static_assert(sizeof(MeshGeometryInfo) % 8 == 0, "MeshGeometryInfo size must be multiple of 8 bytes");
     }
 
     struct TextureBindingInfo

@@ -13,11 +13,29 @@ struct RayPayload
     float3 hit_position;
 };
 
+struct SurfaceRange
+{
+    uint index_offset;
+    uint index_count;
+    uint material_index;
+    uint padding;
+};
+
+struct MeshGeometryInfo
+{
+    uint64_t vertex_buffer_address;
+    uint64_t index_buffer_address;
+    uint surfaces_count;
+    uint padding;
+    SurfaceRange surfaces[5];
+};
+
 [[vk::binding(0, 0)]] ConstantBuffer<CameraData> u_camera;
 [[vk::binding(0, 1)]] RaytracingAccelerationStructure u_tlas;
-[[vk::binding(1, 1)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_color;
-[[vk::binding(2, 1)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_geometry;
-[[vk::binding(3, 1)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_normal;
+[[vk::binding(1, 1)]] StructuredBuffer<MeshGeometryInfo> scene_geometries;
+[[vk::binding(2, 1)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_color;
+[[vk::binding(3, 1)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_geometry;
+[[vk::binding(4, 1)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_normal;
 
 [shader("raygeneration")]
 void rayGenMain()

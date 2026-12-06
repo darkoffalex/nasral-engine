@@ -113,6 +113,17 @@ namespace nasral::gfx
             &uniforms);
     }
 
+    void Manager::update_rt_geometry_info(const uniforms::MeshGeometryInfo& geometry_info, const uint32_t index) const {
+        const auto& pd = renderer()->vk_device().physical_device();
+        const auto& ubo = renderer()->vk_uniform_buffer(UniformBufferType::eRTSceneData);
+        assert(ubo.is_mapped());
+
+        ubo.update_mapped(
+            sbo_offset<uniforms::MeshGeometryInfo>(pd, index),
+            aligned_sbo<uniforms::MeshGeometryInfo>(pd),
+            &geometry_info);
+    }
+
     void Manager::update_mat_uniforms(const uniforms::Material &uniforms, const uint32_t index) const {
         const auto& pd = renderer()->vk_device().physical_device();
         const auto& ubo = renderer()->vk_uniform_buffer(UniformBufferType::eMaterials);
