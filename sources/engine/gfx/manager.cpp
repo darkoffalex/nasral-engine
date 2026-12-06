@@ -3,6 +3,7 @@
 #include <nasral/gfx/utils.h>
 #include <nasral/gfx/entities/material.h>
 #include <nasral/gfx/entities/screen_pass.h>
+#include <nasral/gfx/entities/raytracing_pass.h>
 #include <nasral/evt/utils.h>
 #include <nasral/res/objects/project.h>
 #include <nasral/inp/provider.h>
@@ -62,6 +63,7 @@ namespace nasral::gfx
         // Очистка материалов и экранных проходов
         clear_materials();
         clear_screen_passes();
+        clear_raytracing_passes();
 
         // Финализация ECS
         ecs_system_->finalize();
@@ -422,6 +424,80 @@ namespace nasral::gfx
         screen_passes_.clear();
     }
 
+    ecs::EntityId Manager::add_raytracing_pass(const RayTracingPassDesc &desc) {
+        auto* ecs = engine()->ecs();
+        const auto entity = ecs->spawn();
+        RayTracingPassView::setup(ecs, entity, desc);
+        raytracing_passes_.emplace_back(entity);
+        return entity;
+    }
+
+    ecs::EntityId Manager::find_raytracing_pass(const UniqueId &id) const {
+        for (auto e : raytracing_passes_) {
+            if (auto node = engine()->ecs()->as_view<RayTracingPassView>(e); node.has_value()) {
+                if (node->uid() == id) {
+                    return node->id();
+                }
+            }
+        }
+        return ecs::EntityId::invalid();
+    }
+
+    ecs::EntityId Manager::find_first_raytracing_pass() const
+    {
+        // Алиасы компонентов
+        using RayTracingPass = RayTracingPassComponent;
+        using Next           = ecs::NextComponent;
+        using Prev           = ecs::PrevComponent;
+        using Dirty          = ecs::DirtyStateComponent;
+
+        // Для ситуации когда проходов больше одного - первый тот, у которого есть следующий но нет предыдущего
+        {
+            const auto rt_pass = engine()->ecs()->view<
+                RayTracingPass,
+                Next>(ecs::kMaskOf<Prev, Dirty>).begin();
+
+            if (rt_pass) {
+                auto&& [e, rtp, next] = *rt_pass;
+                return e;
+            }
+        }
+
+        // Если проход один - у него нет ни предыдущего ни следующего
+        const auto rt_pass = engine()->ecs()->view<
+            RayTracingPass>(ecs::kMaskOf<Next, Prev, Dirty>).begin();
+
+        if (!rt_pass) return ecs::EntityId::invalid();
+        auto&& [e, rtp] = *rt_pass;
+        return e;
+    }
+
+    void Manager::remove_raytracing_pass(const ecs::EntityId &id) {
+        raytracing_passes_.erase(std::remove_if(raytracing_passes_.begin(), raytracing_passes_.end(), [&](const auto& n){
+            return n == id;
+        }), raytracing_passes_.end());
+
+        engine()->ecs()->add_components<ecs::DestroyComponent>(id, {});
+    }
+
+    void Manager::remove_raytracing_pass(const UniqueId &id) {
+        const auto to_erase = std::remove_if(raytracing_passes_.begin(), raytracing_passes_.end(), [&](const auto& n){
+            auto node = engine()->ecs()->as_view<RayTracingPassView>(n);
+            return node.has_value() && node->uid() == id;
+        });
+        raytracing_passes_.erase(to_erase, raytracing_passes_.end());
+        engine()->ecs()->add_components<ecs::DestroyComponent>(*to_erase, {});
+    }
+
+    void Manager::clear_raytracing_passes() {
+        for (auto e : raytracing_passes_) {
+            if (auto node = engine()->ecs()->as_view<RayTracingPassView>(e); node.has_value()) {
+                node->destroy(true);
+            }
+        }
+        raytracing_passes_.clear();
+    }
+
     void Manager::on_res_registry_changed(const evt::Arg &arg)
     {
         const auto reason = evt::from_arg<evt::ChangeReason>(arg);
@@ -444,6 +520,11 @@ namespace nasral::gfx
             // Сформировать список эффектов экрана
             for (const auto& sp_desc : proj->screen_passes()){
                 add_screen_pass(sp_desc);
+            }
+
+            // Сформировать список проходов трассировки лучей
+            for (const auto& rt_desc : proj->rt_passes()){
+                add_raytracing_pass(rt_desc);
             }
 
             // Список материалов готов

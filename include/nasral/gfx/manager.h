@@ -51,6 +51,13 @@ namespace nasral::gfx
         void remove_screen_pass(const UniqueId& id);
         void clear_screen_passes();
 
+        ecs::EntityId add_raytracing_pass(const RayTracingPassDesc& desc);
+        [[nodiscard]] ecs::EntityId find_raytracing_pass(const UniqueId& id) const;
+        [[nodiscard]] ecs::EntityId find_first_raytracing_pass() const;
+        void remove_raytracing_pass(const ecs::EntityId& id);
+        void remove_raytracing_pass(const UniqueId& id);
+        void clear_raytracing_passes();
+
         [[nodiscard]] Renderer* renderer() const noexcept{ return renderer_.get(); }
         [[nodiscard]] System* ecs_system() const noexcept{ return ecs_system_.get(); }
 
@@ -96,6 +103,8 @@ namespace nasral::gfx
         std::list<ecs::EntityId> materials_;
         /// Глобальный реестр экранных проходов (пост-эффектов)
         std::list<ecs::EntityId> screen_passes_;
+        /// Глобальный реестр проходов трассировки лучей
+        std::list<ecs::EntityId> raytracing_passes_;
     };
 }
 

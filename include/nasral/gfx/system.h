@@ -34,6 +34,11 @@ namespace nasral::gfx
         void update_sp_destroy() const;
         void update_sp_states() const;
 
+        // Проходы трассировки лучей
+        void update_rt_handles() const;
+        void update_rt_destroy() const;
+        void update_rt_states() const;
+
         // Объекты (UBO)
         void update_obj_static_ubo() const;
         void update_obj_dynamic_ubo() const;

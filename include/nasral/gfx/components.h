@@ -36,6 +36,8 @@ namespace nasral::gfx
         EnumMask<FrameAttachmentType> output_attachments = {};
     };
 
+    struct RayTracingPassComponent{};
+
     struct UniformIndexComponent
     {
         uint32_t index = 0;

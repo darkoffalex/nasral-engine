@@ -418,6 +418,15 @@ namespace nasral::gfx
         } effects_settings;
     };
 
+    struct RayTracingPassDesc
+    {
+        UniqueId unique_id = {};
+        std::string name = {};
+        std::optional<UniqueId> previous = {};
+        std::optional<UniqueId> next = {};
+        std::string shader_program_path = {};
+    };
+
     struct TlasInstanceDesc
     {
         std::optional<glm::mat4> transform = glm::mat4(1.0f);

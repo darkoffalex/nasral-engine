@@ -229,4 +229,44 @@ namespace nasral::gfx
             };
         }
     }
+
+    inline void from_json(const nlohmann::json& j, RayTracingPassDesc& desc)
+    {
+        desc.unique_id = j.value("uid", desc.unique_id);
+        desc.name = j.value("name", desc.name);
+
+        if (j.contains("shader_program_path"))
+        {
+            desc.shader_program_path = j.at("shader_program_path").get<std::string>();
+        }
+
+        if (j.contains("previous") && !j.at("previous").is_null())
+        {
+            desc.previous = j.at("previous").get<UniqueId>();
+        }
+
+        if (j.contains("next") && !j.at("next").is_null())
+        {
+            desc.next = j.at("next").get<UniqueId>();
+        }
+    }
+
+    inline void to_json(nlohmann::json& j, const RayTracingPassDesc& desc)
+    {
+        j = nlohmann::json{
+            {"uid", desc.unique_id},
+            {"name", desc.name},
+            {"shader_program_path", desc.shader_program_path}
+        };
+
+        if (desc.previous.has_value())
+        {
+            j["previous"] = desc.previous.value();
+        }
+
+        if (desc.next.has_value())
+        {
+            j["next"] = desc.next.value();
+        }
+    }
 }

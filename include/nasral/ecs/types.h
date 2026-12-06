@@ -40,6 +40,7 @@ namespace nasral::ecs
         gfx::RenderComponent,
         gfx::MaterialComponent,
         gfx::ScreenPassComponent,
+        gfx::RayTracingPassComponent,
         gfx::TextureHandlesComponent,
         gfx::ShaderHandlesComponent,
         gfx::MeshHandlesComponent,

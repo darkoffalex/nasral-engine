@@ -41,6 +41,7 @@ add_library(Engine OBJECT
         gfx/renderer_init.cpp
         gfx/entities/material.cpp
         gfx/entities/screen_pass.cpp
+        gfx/entities/raytracing_pass.cpp
         gfx/system.cpp
         gfx/utils.cpp
 

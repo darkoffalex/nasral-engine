@@ -3,6 +3,7 @@
 #include <nasral/gfx/manager.h>
 #include <nasral/gfx/entities/material.h>
 #include <nasral/gfx/entities/screen_pass.h>
+#include <nasral/gfx/entities/raytracing_pass.h>
 #include <nasral/ecs/manager.h>
 #include <nasral/ecs/view.h>
 #include <nasral/ecs/utils.h>
@@ -37,6 +38,11 @@ namespace nasral::gfx
         update_sp_destroy();
         update_sp_states();
 
+        // Проходы трассировки лучей
+        update_rt_handles();
+        update_rt_destroy();
+        update_rt_states();
+
         // Объекты
         update_obj_static_ubo();
         update_obj_dynamic_ubo();
@@ -56,6 +62,7 @@ namespace nasral::gfx
     void System::on_finalize() const {
         update_mtl_destroy();
         update_sp_destroy();
+        update_rt_destroy();
         log_info("ECS-system finalized");
     }
 
@@ -303,11 +310,12 @@ namespace nasral::gfx
         // - Ресурсы загружены
         // Где нет компонентов:
         // - Материал
+        // - Проход трассировки лучей
         for (auto&& [e, sh, rsc, d_tag, l_tag] : engine()->ecs()->view<
             ShaderHandles,
             Resources,
             Dirty,
-            Loaded>(ecs::kMaskOf<MaterialComponent>))
+            Loaded>(ecs::kMaskOf<MaterialComponent, RayTracingPassComponent>))
         {
             // Шейдер растеризации должен быть загружен
             if (kDebugBuild){
@@ -373,6 +381,70 @@ namespace nasral::gfx
             }
 
             // Обновлено
+            engine()->ecs()->remove_components<DirtyTag>(e);
+        }
+    }
+
+    void System::update_rt_handles() const {
+        // Алиасы компонентов
+        using ShaderHandles  = ShaderHandlesComponent;
+        using Resources      = res::ResourcesComponent;
+        using Dirty          = DirtyHandlesComponent;
+        using Loaded         = res::LoadedComponent;
+        using RayTracingPass = RayTracingPassComponent;
+
+        // Алиасы для индексов ресурсов
+        using ResIndices = RayTracingPassView::ResIndices;
+
+        for (auto&& [e, rtp, sh, rsc, d_tag, l_tag] : engine()->ecs()->view<
+            RayTracingPass,
+            ShaderHandles,
+            Resources,
+            Dirty,
+            Loaded>())
+        {
+            if (kDebugBuild){
+                assert(rsc.active[ResIndices::eRayTracingPassShader]);
+                assert(rsc.ids[ResIndices::eRayTracingPassShader] != res::kInvalidResourceId);
+            }
+
+            const auto* shader_res = engine()->res()->get<res::ShaderProgram>(rsc.ids[ResIndices::eRayTracingPassShader]);
+            assert(shader_res != nullptr && "Bad shader");
+
+            if (shader_res->status() == res::Status::eLoaded){
+                sh.shader_program = shader_res->render_handles();
+            }else{
+                // TODO: Fallback
+            }
+
+            engine()->ecs()->remove_components<Dirty>(e);
+        }
+    }
+
+    void System::update_rt_destroy() const {
+        using RayTracingPass = RayTracingPassComponent;
+        using Destroy        = ecs::DestroyComponent;
+
+        for (const auto& [e, rtp, d_tag] : engine()->ecs()->view<RayTracingPass, Destroy>())
+        {
+            engine()->ecs()->add_components<res::ReleaseComponent>(e, {});
+        }
+    }
+
+    void System::update_rt_states() const {
+        using RayTracingPass = RayTracingPassComponent;
+        using DirtyTag       = ecs::DirtyStateComponent;
+
+        for (const auto& [e, rtp, d_tag] : engine()->ecs()->view<RayTracingPass, DirtyTag>()) {
+            if (engine()->ecs()->has<ecs::PrevComponent>(e)) {
+                auto&[uid, entity] = engine()->ecs()->get_component<ecs::PrevComponent>(e);
+                entity = engine()->gfx()->find_raytracing_pass(uid);
+            }
+            if (engine()->ecs()->has<ecs::NextComponent>(e)) {
+                auto&[uid, entity] = engine()->ecs()->get_component<ecs::NextComponent>(e);
+                entity = engine()->gfx()->find_raytracing_pass(uid);
+            }
+
             engine()->ecs()->remove_components<DirtyTag>(e);
         }
     }
