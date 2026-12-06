@@ -618,18 +618,164 @@ namespace nasral::gfx
         last_screen_pass_output_attachments_.clear();
     }
 
-    void Renderer::cmd_bind_shader_program(const handles::ShaderProgram &handles)
+    void Renderer::cmd_begin_rt_pass()
+    {
+        ENSURE_COMMANDS
+        ENSURE_NO_PASS
+
+        // Проверки пройдены успешно — начинаем проход
+        is_pass_started_ = true;
+
+        constexpr std::array rt_attachments{
+            FrameAttachmentType::eColor,
+            FrameAttachmentType::eGeometry,
+            FrameAttachmentType::eNormal
+        };
+
+        std::array<vk::ImageMemoryBarrier2, rt_attachments.size()> image_barriers{};
+
+        for (size_t i = 0; i < rt_attachments.size(); ++i)
+        {
+            const auto type = rt_attachments[i];
+            const auto& image = vk_offscreen_images_[type][frame_index()];
+
+            image_barriers[i] = vk::ImageMemoryBarrier2()
+                .setSrcStageMask(vk::PipelineStageFlagBits2::eColorAttachmentOutput |
+                                 vk::PipelineStageFlagBits2::eFragmentShader |
+                                 vk::PipelineStageFlagBits2::eRayTracingShaderKHR |
+                                 vk::PipelineStageFlagBits2::eComputeShader |
+                                 vk::PipelineStageFlagBits2::eTransfer)
+                .setSrcAccessMask(vk::AccessFlagBits2::eColorAttachmentWrite |
+                                  vk::AccessFlagBits2::eShaderRead |
+                                  vk::AccessFlagBits2::eShaderStorageWrite |
+                                  vk::AccessFlagBits2::eTransferRead)
+                .setDstStageMask(vk::PipelineStageFlagBits2::eRayTracingShaderKHR)
+                .setDstAccessMask(vk::AccessFlagBits2::eShaderStorageWrite | vk::AccessFlagBits2::eShaderStorageRead)
+                .setOldLayout(vk::ImageLayout::eUndefined)
+                .setNewLayout(vk::ImageLayout::eGeneral)
+                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                .setImage(image->image())
+                .setSubresourceRange(vk::ImageSubresourceRange()
+                    .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                    .setBaseMipLevel(0)
+                    .setLevelCount(1)
+                    .setBaseArrayLayer(0)
+                    .setLayerCount(1));
+        }
+
+        vk_command_buffer().pipelineBarrier2(
+            vk::DependencyInfo()
+                .setPImageMemoryBarriers(image_barriers.data())
+                .setImageMemoryBarrierCount(static_cast<uint32_t>(image_barriers.size())),
+            vk_loader_
+        );
+
+        // Привязываем дескрипторные наборы для трассировки лучей
+        const auto& pipeline_layout = vk_uniform_layout(ShaderProgramType::eRaytracing).vk_pipeline_layout();
+        const std::array descriptor_sets{
+            vk_raytracing_d_sets_[UniformRaytracingDSetType::eViewUBO].get(),
+            vk_raytracing_d_sets_per_frame_[frame_index()].get()
+        };
+        vk_command_buffer().bindDescriptorSets(
+            vk::PipelineBindPoint::eRayTracingKHR,
+            pipeline_layout,
+            0,
+            descriptor_sets,
+            {}
+        );
+    }
+
+    void Renderer::cmd_trace_rays(const handles::ShaderProgram::RTRegions& sbt_regions, const std::optional<vk::Extent2D> extent) const
     {
         ENSURE_COMMANDS
         ENSURE_PASS
 
-        // Если конвейер сменился - привязать
-        if (vk_last_rasterization_pipeline_ != handles.pipeline){
-            vk_command_buffer().bindPipeline(vk::PipelineBindPoint::eGraphics, handles.pipeline);
+        const auto res = extent.value_or(rendering_resolution());
+
+        vk_command_buffer().traceRaysKHR(
+            &sbt_regions.raygen_region,
+            &sbt_regions.miss_region,
+            &sbt_regions.hit_region,
+            &sbt_regions.callable_region,
+            res.width,
+            res.height,
+            1,
+            vk_loader_
+        );
+    }
+
+    void Renderer::cmd_end_rt_pass()
+    {
+        ENSURE_COMMANDS
+        ENSURE_PASS
+
+        constexpr std::array rt_attachments{
+            FrameAttachmentType::eColor,
+            FrameAttachmentType::eGeometry,
+            FrameAttachmentType::eNormal
+        };
+
+        std::array<vk::ImageMemoryBarrier2, rt_attachments.size()> image_barriers{};
+
+        for (size_t i = 0; i < rt_attachments.size(); ++i)
+        {
+            const auto type = rt_attachments[i];
+            const auto& image = vk_offscreen_images_[type][frame_index()];
+
+            image_barriers[i] = vk::ImageMemoryBarrier2()
+                .setSrcStageMask(vk::PipelineStageFlagBits2::eRayTracingShaderKHR)
+                .setSrcAccessMask(vk::AccessFlagBits2::eShaderStorageWrite)
+                .setDstStageMask(vk::PipelineStageFlagBits2::eFragmentShader |
+                                 vk::PipelineStageFlagBits2::eComputeShader |
+                                 vk::PipelineStageFlagBits2::eTransfer)
+                .setDstAccessMask(vk::AccessFlagBits2::eShaderRead | vk::AccessFlagBits2::eTransferRead)
+                .setOldLayout(vk::ImageLayout::eGeneral)
+                .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                .setImage(image->image())
+                .setSubresourceRange(vk::ImageSubresourceRange()
+                    .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                    .setBaseMipLevel(0)
+                    .setLevelCount(1)
+                    .setBaseArrayLayer(0)
+                    .setLayerCount(1));
         }
 
-        // Обновить последний привязанный конвейер
-        vk_last_rasterization_pipeline_ = handles.pipeline;
+        vk_command_buffer().pipelineBarrier2(
+            vk::DependencyInfo()
+                .setPImageMemoryBarriers(image_barriers.data())
+                .setImageMemoryBarrierCount(static_cast<uint32_t>(image_barriers.size())),
+            vk_loader_
+        );
+
+        // Проход завершен
+        is_pass_started_ = false;
+        vk_last_rasterization_pipeline_ = VK_NULL_HANDLE;
+    }
+
+    void Renderer::cmd_bind_shader_pipeline(const vk::Pipeline& pipeline, const vk::PipelineBindPoint binding_point)
+    {
+        ENSURE_COMMANDS
+        ENSURE_PASS
+
+        // Для графического конвейера используем кеширование (для минимизации переключений)
+        if (binding_point == vk::PipelineBindPoint::eGraphics)
+        {
+            // Если конвейер сменился - привязать
+            if (vk_last_rasterization_pipeline_ != pipeline){
+                vk_command_buffer().bindPipeline(binding_point, pipeline);
+            }
+
+            // Обновить последний привязанный конвейер
+            vk_last_rasterization_pipeline_ = pipeline;
+        }
+        // Для остальных - просто привязываем
+        else
+        {
+            vk_command_buffer().bindPipeline(binding_point, pipeline);
+        }
     }
 
     void Renderer::cmd_bind_mesh_geometry(const handles::Mesh &handles) const
@@ -719,7 +865,7 @@ namespace nasral::gfx
             vk::ImageAspectFlagBits::eColor);
     }
 
-    void Renderer::cmd_blit_to_screen(const FrameAttachmentType &type) const
+    void Renderer::cmd_blit_to_screen(const FrameAttachmentType &type, const vk::ImageLayout source_layout) const
     {
         ENSURE_COMMANDS
         ENSURE_NO_PASS
@@ -740,7 +886,7 @@ namespace nasral::gfx
             .setSrcAccessMask(vk::AccessFlagBits2::eColorAttachmentWrite | vk::AccessFlagBits2::eShaderRead)
             .setDstStageMask(vk::PipelineStageFlagBits2::eTransfer)
             .setDstAccessMask(vk::AccessFlagBits2::eTransferRead)
-            .setOldLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+            .setOldLayout(source_layout)
             .setNewLayout(vk::ImageLayout::eTransferSrcOptimal)
             .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
             .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
@@ -815,7 +961,7 @@ namespace nasral::gfx
             .setDstStageMask(vk::PipelineStageFlagBits2::eFragmentShader)
             .setDstAccessMask(vk::AccessFlagBits2::eShaderRead)
             .setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
-            .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+            .setNewLayout(source_layout)
             .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
             .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
             .setImage(src_image.image())

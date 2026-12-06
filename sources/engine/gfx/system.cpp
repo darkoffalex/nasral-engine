@@ -69,21 +69,55 @@ namespace nasral::gfx
     void System::on_render() const
     {
         // Проход растеризации
-        engine()->gfx()->renderer()->cmd_begin_rasterization_pass();
-        render_meshes();
-        engine()->gfx()->renderer()->cmd_end_rasterization_pass();
+        // engine()->gfx()->renderer()->cmd_begin_rasterization_pass();
+        // render_meshes();
+        // engine()->gfx()->renderer()->cmd_end_rasterization_pass();
 
+        // Цепочка проходов трассировки (Ray Tracing)
+        bool ray_traced = false;
+        auto rt_pass_e = engine()->gfx()->find_first_raytracing_pass();
+        while (rt_pass_e != ecs::EntityId::invalid()){
+            const auto pass_view = engine()->ecs()->as_view<RayTracingPassView>(rt_pass_e);
+
+            // Ресурсы не готовы (шейдеры, прочее)
+            if (!pass_view->is_ready()){
+                // Запрос ресурсов (в случае необходимости)
+                if (!pass_view->is_resources_requested()) {
+                    pass_view->request_resources();
+                }
+                // Трассировка отменена
+                ray_traced = false;
+                break;
+            }
+
+            // Если проход активен
+            if (pass_view->is_active()){
+                engine()->gfx()->renderer()->cmd_begin_rt_pass();
+                engine()->gfx()->renderer()->cmd_bind_shader_pipeline(pass_view->shader_program().pipeline, vk::PipelineBindPoint::eRayTracingKHR);
+                engine()->gfx()->renderer()->cmd_trace_rays(pass_view->shader_program().rt);
+                engine()->gfx()->renderer()->cmd_end_rt_pass();
+            }
+
+            // Получить следующий проход
+            rt_pass_e = pass_view->next_pass();
+
+            // Трассировка выполнена
+            ray_traced = true;
+        }
+
+
+        /*
         // Цепочка экранных проходов (пост-обработка)
         bool post_processed = false;
         size_t pass_idx = 0;
         std::bitset<sizeof(uint32_t) * 8> active_stage_flags = {};
 
         // Начать с первого прохода
-        auto pass_e = engine()->gfx()->find_first_screen_pass();
-        while (pass_e != ecs::EntityId::invalid()) {
-            const auto pass_view = engine()->ecs()->as_view<ScreenPassView>(pass_e);
+        auto screen_pass_e = engine()->gfx()->find_first_screen_pass();
+        while (screen_pass_e != ecs::EntityId::invalid()) {
+            const auto pass_view = engine()->ecs()->as_view<ScreenPassView>(screen_pass_e);
 
-            // Если какой-то их проходов не готов (ресурсы не загружены)
+            // Ресурсы не готовы (шейдеры, прочее)
             if (!pass_view->is_ready()) {
                 // Запрос ресурсов (в случае необходимости)
                 if (!pass_view->is_resources_requested()) {
@@ -99,21 +133,26 @@ namespace nasral::gfx
                 active_stage_flags.set(pass_idx);
 
                 engine()->gfx()->renderer()->cmd_begin_screen_pass(pass_view->input_attachments(), pass_view->output_attachments());
-                engine()->gfx()->renderer()->cmd_bind_shader_program(pass_view->shader_program());
+                engine()->gfx()->renderer()->cmd_bind_shader_pipeline(pass_view->shader_program().pipeline, vk::PipelineBindPoint::eGraphics);
                 engine()->gfx()->renderer()->cmd_draw_screen_quad(pass_view->uniform_index(), static_cast<uint32_t>(active_stage_flags.to_ulong()));
                 engine()->gfx()->renderer()->cmd_end_screen_pass();
             }
 
             // Получить следующий проход
-            pass_e = pass_view->next_pass();
+            screen_pass_e = pass_view->next_pass();
             ++pass_idx;
 
             // Пост обработка задействована
             post_processed = true;
         }
+        */
 
         // Отправка вложения на показ
-        engine()->gfx()->renderer()->cmd_blit_to_screen(post_processed ? FrameAttachmentType::eCompositing : FrameAttachmentType::eGeometry);
+        engine()->gfx()->renderer()->cmd_blit_to_screen(
+            FrameAttachmentType::eColor,
+            ray_traced ? vk::ImageLayout::eShaderReadOnlyOptimal : vk::ImageLayout::eUndefined);
+
+        //engine()->gfx()->renderer()->cmd_blit_to_screen(post_processed ? FrameAttachmentType::eCompositing : FrameAttachmentType::eGeometry);
     }
 
     void System::update_mtl_ubo() const {
@@ -843,7 +882,7 @@ namespace nasral::gfx
                 }
 
                 // Привязать шейдерную программу
-                subsystem()->renderer()->cmd_bind_shader_program(mat_view->shader_program());
+                subsystem()->renderer()->cmd_bind_shader_pipeline(mat_view->shader_program().pipeline, vk::PipelineBindPoint::eGraphics);
                 subsystem()->renderer()->cmd_draw_bound_geometry(
                     surface.index_offset,
                     surface.index_count,

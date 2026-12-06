@@ -49,8 +49,6 @@ namespace nasral::res
                 // Регистр проходов трассировки лучей
                 if (json.contains("rt_passes")){
                     data.rt_passes = json.at("rt_passes").get<std::vector<gfx::RayTracingPassDesc>>();
-                } else if (json.contains("raytracing_passes")){
-                    data.rt_passes = json.at("raytracing_passes").get<std::vector<gfx::RayTracingPassDesc>>();
                 }
 
                 // Настройки ввода

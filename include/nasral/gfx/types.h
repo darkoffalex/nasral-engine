@@ -184,11 +184,18 @@ namespace nasral::gfx
     {
         struct ShaderProgram
         {
+            // Конвейер Vulkan
             vk::Pipeline pipeline = VK_NULL_HANDLE;
-            vk::StridedDeviceAddressRegionKHR raygen_region{};
-            vk::StridedDeviceAddressRegionKHR miss_region{};
-            vk::StridedDeviceAddressRegionKHR hit_region{};
-            vk::StridedDeviceAddressRegionKHR callable_region{};
+
+            // Регионы записей в SBT для трассировки лучей
+            struct RTRegions
+            {
+                vk::StridedDeviceAddressRegionKHR raygen_region{};
+                vk::StridedDeviceAddressRegionKHR miss_region{};
+                vk::StridedDeviceAddressRegionKHR hit_region{};
+                vk::StridedDeviceAddressRegionKHR callable_region{};
+            };
+            RTRegions rt{};
 
             [[nodiscard]] explicit operator bool() const noexcept{
                 return pipeline;

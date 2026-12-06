@@ -37,12 +37,15 @@ namespace nasral::gfx
         void cmd_end_rasterization_pass();
         void cmd_begin_screen_pass(EnumMask<FrameAttachmentType> input, EnumMask<FrameAttachmentType> output);
         void cmd_end_screen_pass();
-        void cmd_bind_shader_program(const handles::ShaderProgram& handles);
+        void cmd_begin_rt_pass();
+        void cmd_end_rt_pass();
+        void cmd_trace_rays(const handles::ShaderProgram::RTRegions& sbt_regions, std::optional<vk::Extent2D> extent = std::nullopt) const;
+        void cmd_bind_shader_pipeline(const vk::Pipeline& pipeline, vk::PipelineBindPoint binding_point);
         void cmd_bind_mesh_geometry(const handles::Mesh& handles) const;
         void cmd_draw_bound_geometry(uint32_t index_offset, uint32_t index_count, uint32_t obj_uniform_idx, uint32_t mat_uniform_idx);
         void cmd_draw_screen_quad(uint32_t pass_uniform_idx, uint32_t active_stage_flags);
         void cmd_gen_frame_mipmaps(const FrameAttachmentType& type) const;
-        void cmd_blit_to_screen(const FrameAttachmentType& type) const;
+        void cmd_blit_to_screen(const FrameAttachmentType& type, vk::ImageLayout source_layout = vk::ImageLayout::eShaderReadOnlyOptimal) const;
         void cmd_build_tlas(uint32_t instance_count, bool initial = true) const;
         void cmd_wait_for_all() const;
         void mark_surface_dirty();

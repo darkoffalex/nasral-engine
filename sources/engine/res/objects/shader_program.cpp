@@ -84,10 +84,10 @@ namespace nasral::res
     gfx::handles::ShaderProgram ShaderProgram::render_handles() const {
         gfx::handles::ShaderProgram handles;
         handles.pipeline = vk_pipeline();
-        handles.raygen_region = sbt_raygen_region_;
-        handles.miss_region = sbt_miss_region_;
-        handles.hit_region = sbt_hit_region_;
-        handles.callable_region = sbt_callable_region_;
+        handles.rt.raygen_region = sbt_raygen_region_;
+        handles.rt.miss_region = sbt_miss_region_;
+        handles.rt.hit_region = sbt_hit_region_;
+        handles.rt.callable_region = sbt_callable_region_;
         return handles;
     }
 

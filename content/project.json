@@ -10,6 +10,7 @@
     {"type" : "eShaderProgram", "path" : "shaders/screen/bloom.slang.spv", "load_params": {"type": "eScreenPass"}},
     {"type" : "eShaderProgram", "path" : "shaders/screen/ao.slang.spv", "load_params": {"type": "eScreenPass"}},
     {"type" : "eShaderProgram", "path" : "shaders/screen/shadow_blur.slang.spv", "load_params": {"type": "eScreenPass"}},
+    {"type" : "eShaderProgram", "path" : "shaders/raytracing/main.slang.spv", "load_params": {"type": "eRaytracing"}},
 
     {"type": "eTexture", "path": "textures/floor/floor_diff.png:v0", "load_params": {"srgb": false, "generate_mipmaps": true}},
     {"type": "eTexture", "path": "textures/floor/floor_diff.png:v1", "load_params": {"srgb": true, "generate_mipmaps": true}},
@@ -268,6 +269,14 @@
         "gamma": 2.2,
         "exposure": 1.0
       }
+    }
+  ],
+
+  "rt_passes" : [
+    {
+      "uid" : [3, 0],
+      "name": "MainRT",
+      "shader_program_path" : "shaders/raytracing/main.slang.spv"
     }
   ],
 
@@ -991,5 +1000,5 @@
     ]
   },
 
-  "initial_scene": "scenes/room.json"
+  "initial_scene": "scenes/barrels.json"
 }
