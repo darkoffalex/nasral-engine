@@ -2,6 +2,7 @@
 #include <nasral/res/objects/shader_program.h>
 #include <nasral/res/manager.h>
 #include <nasral/engine.h>
+#include <nasral/gfx/utils.h>
 
 namespace nasral::res
 {
@@ -13,6 +14,7 @@ namespace nasral::res
 
     ShaderProgram::~ShaderProgram()
     {
+        sbt_buffer_.reset();
         vk_pipeline_.reset();
         RES_LOG_DESTRUCTION();
     }
@@ -82,6 +84,10 @@ namespace nasral::res
     gfx::handles::ShaderProgram ShaderProgram::render_handles() const {
         gfx::handles::ShaderProgram handles;
         handles.pipeline = vk_pipeline();
+        handles.raygen_region = sbt_raygen_region_;
+        handles.miss_region = sbt_miss_region_;
+        handles.hit_region = sbt_hit_region_;
+        handles.callable_region = sbt_callable_region_;
         return handles;
     }
 
@@ -342,10 +348,291 @@ namespace nasral::res
     }
 
     void ShaderProgram::init_raytracing_pipeline(
-        [[maybe_unused]] const vk::ShaderModule& module,
-        [[maybe_unused]] const std::vector<Data::EntryPointInfo>& entry_points)
+        const vk::ShaderModule& module,
+        const std::vector<Data::EntryPointInfo>& entry_points)
     {
-        // TODO: Implement
+        assert(program_type() == gfx::ShaderProgramType::eRaytracing && "Invalid shader program type");
+
+        const auto* renderer = subsystem()->engine()->gfx()->renderer();
+        auto& vd = renderer->vk_device();
+
+        try
+        {
+            // 1. Описание шейдерных стадий
+            std::vector<vk::PipelineShaderStageCreateInfo> shader_stages;
+            shader_stages.reserve(entry_points.size());
+
+            std::vector<uint32_t> raygen_stages;
+            std::vector<uint32_t> miss_stages;
+            std::vector<uint32_t> hit_stages;
+            std::vector<uint32_t> callable_stages;
+
+            for (size_t i = 0; i < entry_points.size(); ++i)
+            {
+                shader_stages.push_back(
+                    vk::PipelineShaderStageCreateInfo()
+                    .setStage(entry_points[i].stage)
+                    .setModule(module)
+                    .setPName(entry_points[i].name.c_str())
+                );
+
+                switch (entry_points[i].stage)
+                {
+                case vk::ShaderStageFlagBits::eRaygenKHR:
+                    raygen_stages.push_back(static_cast<uint32_t>(i));
+                    break;
+                case vk::ShaderStageFlagBits::eMissKHR:
+                    miss_stages.push_back(static_cast<uint32_t>(i));
+                    break;
+                case vk::ShaderStageFlagBits::eClosestHitKHR:
+                    hit_stages.push_back(static_cast<uint32_t>(i));
+                    break;
+                case vk::ShaderStageFlagBits::eCallableKHR:
+                    callable_stages.push_back(static_cast<uint32_t>(i));
+                    break;
+                default:
+                    break;
+                }
+            }
+
+            if (raygen_stages.empty()) {
+                throw std::runtime_error("Ray tracing pipeline requires at least one raygen entry point");
+            }
+
+            // 2. Описание шейдерных групп
+            // Raygen -> General, Miss -> General, ClosestHit -> Triangles Hit Group
+            std::vector<vk::RayTracingShaderGroupCreateInfoKHR> shader_groups;
+            shader_groups.reserve(entry_points.size());
+
+            // Внимание! Спецификация Vulkan прямо запрещает помещать несколько шейдеров в одну группу типа eGeneral.
+            // Поэтому для каждого Raygen, Miss или Callable шейдера всегда создаётся своя отдельная группа.
+
+            for (const auto stage_idx : raygen_stages)
+            {
+                shader_groups.push_back(
+                    vk::RayTracingShaderGroupCreateInfoKHR()
+                    .setType(vk::RayTracingShaderGroupTypeKHR::eGeneral)
+                    .setGeneralShader(stage_idx)
+                    .setClosestHitShader(vk::ShaderUnusedKHR)
+                    .setAnyHitShader(vk::ShaderUnusedKHR)
+                    .setIntersectionShader(vk::ShaderUnusedKHR)
+                );
+            }
+
+            for (const auto stage_idx : miss_stages)
+            {
+                shader_groups.push_back(
+                    vk::RayTracingShaderGroupCreateInfoKHR()
+                    .setType(vk::RayTracingShaderGroupTypeKHR::eGeneral)
+                    .setGeneralShader(stage_idx)
+                    .setClosestHitShader(vk::ShaderUnusedKHR)
+                    .setAnyHitShader(vk::ShaderUnusedKHR)
+                    .setIntersectionShader(vk::ShaderUnusedKHR)
+                );
+            }
+
+            for (const auto stage_idx : hit_stages)
+            {
+                shader_groups.push_back(
+                    vk::RayTracingShaderGroupCreateInfoKHR()
+                    .setType(vk::RayTracingShaderGroupTypeKHR::eTrianglesHitGroup)
+                    .setGeneralShader(vk::ShaderUnusedKHR)
+                    .setClosestHitShader(stage_idx)
+                    .setAnyHitShader(vk::ShaderUnusedKHR)
+                    .setIntersectionShader(vk::ShaderUnusedKHR)
+                );
+            }
+
+            for (const auto stage_idx : callable_stages)
+            {
+                shader_groups.push_back(
+                    vk::RayTracingShaderGroupCreateInfoKHR()
+                    .setType(vk::RayTracingShaderGroupTypeKHR::eGeneral)
+                    .setGeneralShader(stage_idx)
+                    .setClosestHitShader(vk::ShaderUnusedKHR)
+                    .setAnyHitShader(vk::ShaderUnusedKHR)
+                    .setIntersectionShader(vk::ShaderUnusedKHR)
+                );
+            }
+
+            // 3. Создание конвейера трассировки лучей
+            // Глубина рекурсии лучей задается константой
+            constexpr uint32_t kDefaultMaxRayRecursionDepth = 1;
+
+            auto pipeline_info = vk::RayTracingPipelineCreateInfoKHR()
+                .setStages(shader_stages)
+                .setGroups(shader_groups)
+                .setMaxPipelineRayRecursionDepth(kDefaultMaxRayRecursionDepth)
+                .setLayout(renderer->vk_uniform_layout(program_type()).vk_pipeline_layout());
+
+            auto result = vd.logical_device().createRayTracingPipelineKHR(
+                nullptr, nullptr, pipeline_info, nullptr, renderer->vk_loader()
+            );
+
+            if (result.result != vk::Result::eSuccess) {
+                throw std::runtime_error("Failed to create ray tracing pipeline!");
+            }
+
+            vk_pipeline_ = vk::UniquePipeline(result.value, {vd.logical_device()});
+
+            // 4. Запрос свойств трассировки физического устройства (размеры хэндлов и выравнивания)
+            const auto properties2 = vd.physical_device().getProperties2<
+                vk::PhysicalDeviceProperties2,
+                vk::PhysicalDeviceRayTracingPipelinePropertiesKHR
+            >();
+            const auto& rt_props = properties2.get<vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>();
+
+            const uint32_t handle_size = rt_props.shaderGroupHandleSize;
+            const uint32_t handle_alignment = rt_props.shaderGroupHandleAlignment;
+            const uint32_t base_alignment = rt_props.shaderGroupBaseAlignment;
+
+            // 5. Получение хэндлов шейдерных групп
+            const auto group_count = static_cast<uint32_t>(shader_groups.size());
+            const uint32_t handles_data_size = group_count * handle_size;
+            std::vector<uint8_t> handles(handles_data_size);
+
+            const auto handles_result = vd.logical_device().getRayTracingShaderGroupHandlesKHR(
+                *vk_pipeline_,
+                0,
+                group_count,
+                handles_data_size,
+                handles.data(),
+                renderer->vk_loader()
+            );
+
+            if (handles_result != vk::Result::eSuccess) {
+                throw std::runtime_error("Failed to retrieve ray tracing shader group handles");
+            }
+
+            // 6. Расчет структуры и смещений в SBT (Shader Binding Table)
+            const auto raygen_count = static_cast<uint32_t>(raygen_stages.size());
+            const auto miss_count = static_cast<uint32_t>(miss_stages.size());
+            const auto hit_count = static_cast<uint32_t>(hit_stages.size());
+            const auto callable_count = static_cast<uint32_t>(callable_stages.size());
+
+            // Для raygen: stride должен быть равен size
+            const vk::DeviceSize raygen_stride = raygen_count > 0 ? gfx::size_align(handle_size, base_alignment) : 0;
+            const vk::DeviceSize raygen_size = raygen_stride;
+            const vk::DeviceSize raygen_offset = 0;
+
+            const vk::DeviceSize miss_offset = gfx::size_align(raygen_offset + raygen_size, base_alignment);
+            const vk::DeviceSize miss_stride = miss_count > 0 ? gfx::size_align(handle_size, handle_alignment) : 0;
+            const vk::DeviceSize miss_size = miss_count > 0 ? gfx::size_align(miss_count * miss_stride, base_alignment) : 0;
+
+            const vk::DeviceSize hit_offset = gfx::size_align(miss_offset + miss_size, base_alignment);
+            const vk::DeviceSize hit_stride = hit_count > 0 ? gfx::size_align(handle_size, handle_alignment) : 0;
+            const vk::DeviceSize hit_size = hit_count > 0 ? gfx::size_align(hit_count * hit_stride, base_alignment) : 0;
+
+            const vk::DeviceSize callable_offset = gfx::size_align(hit_offset + hit_size, base_alignment);
+            const vk::DeviceSize callable_stride = callable_count > 0 ? gfx::size_align(handle_size, handle_alignment) : 0;
+            const vk::DeviceSize callable_size = callable_count > 0 ? gfx::size_align(callable_count * callable_stride, base_alignment) : 0;
+
+            const vk::DeviceSize total_sbt_size = callable_offset + callable_size;
+
+            // 7. Создание буфера SBT
+            sbt_buffer_ = std::make_unique<vk::utils::Buffer>(
+                &vd,
+                total_sbt_size,
+                vk::BufferUsageFlagBits::eShaderBindingTableKHR | vk::BufferUsageFlagBits::eShaderDeviceAddress,
+                vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent
+            );
+
+            // 8. Копирование дескрипторов шейдерных групп в буфер SBT с учетом шагов и смещений
+            auto* sbt_ptr = static_cast<uint8_t*>(sbt_buffer_->map_unsafe());
+            uint32_t handle_idx = 0;
+
+            for (uint32_t i = 0; i < raygen_count; ++i)
+            {
+                std::memcpy(sbt_ptr + raygen_offset + i * raygen_stride,
+                            handles.data() + handle_idx * handle_size,
+                            handle_size);
+                ++handle_idx;
+            }
+
+            for (uint32_t i = 0; i < miss_count; ++i)
+            {
+                std::memcpy(sbt_ptr + miss_offset + i * miss_stride,
+                            handles.data() + handle_idx * handle_size,
+                            handle_size);
+                ++handle_idx;
+            }
+
+            for (uint32_t i = 0; i < hit_count; ++i)
+            {
+                std::memcpy(sbt_ptr + hit_offset + i * hit_stride,
+                            handles.data() + handle_idx * handle_size,
+                            handle_size);
+                ++handle_idx;
+            }
+
+            for (uint32_t i = 0; i < callable_count; ++i)
+            {
+                std::memcpy(sbt_ptr + callable_offset + i * callable_stride,
+                            handles.data() + handle_idx * handle_size,
+                            handle_size);
+                ++handle_idx;
+            }
+
+            sbt_buffer_->unmap_unsafe();
+
+            // 9. Настройка регионов SBT для передачи в диспетчер трассировки
+            const auto sbt_address = sbt_buffer_->device_address();
+
+            if (raygen_count > 0)
+            {
+                sbt_raygen_region_ = vk::StridedDeviceAddressRegionKHR()
+                    .setDeviceAddress(sbt_address + raygen_offset)
+                    .setStride(raygen_stride)
+                    .setSize(raygen_size);
+            }
+            else
+            {
+                sbt_raygen_region_ = vk::StridedDeviceAddressRegionKHR();
+            }
+
+            if (miss_count > 0)
+            {
+                sbt_miss_region_ = vk::StridedDeviceAddressRegionKHR()
+                    .setDeviceAddress(sbt_address + miss_offset)
+                    .setStride(miss_stride)
+                    .setSize(miss_size);
+            }
+            else
+            {
+                sbt_miss_region_ = vk::StridedDeviceAddressRegionKHR();
+            }
+
+            if (hit_count > 0)
+            {
+                sbt_hit_region_ = vk::StridedDeviceAddressRegionKHR()
+                    .setDeviceAddress(sbt_address + hit_offset)
+                    .setStride(hit_stride)
+                    .setSize(hit_size);
+            }
+            else
+            {
+                sbt_hit_region_ = vk::StridedDeviceAddressRegionKHR();
+            }
+
+            if (callable_count > 0)
+            {
+                sbt_callable_region_ = vk::StridedDeviceAddressRegionKHR()
+                    .setDeviceAddress(sbt_address + callable_offset)
+                    .setStride(callable_stride)
+                    .setSize(callable_size);
+            }
+            else
+            {
+                sbt_callable_region_ = vk::StridedDeviceAddressRegionKHR();
+            }
+        }
+        catch (const std::exception& e)
+        {
+            set_status(Status::eError);
+            set_error(Error::eVulkanError);
+            RES_LOG_ERROR(error_, e.what());
+            throw;
+        }
     }
 
     void ShaderProgram::init_compute_pipeline(

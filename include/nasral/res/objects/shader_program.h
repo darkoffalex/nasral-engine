@@ -3,6 +3,7 @@
 #include <vulkan/vulkan.hpp>
 #include <nasral/res/objects/resource.h>
 #include <nasral/gfx/types.h>
+#include <vulkan/utils/buffer.hpp>
 
 namespace nasral::res
 {
@@ -34,6 +35,11 @@ namespace nasral::res
 
         [[nodiscard]] const auto& vk_pipeline() const noexcept { return *vk_pipeline_; }
         [[nodiscard]] const auto& program_type() const noexcept { return program_type_; }
+        [[nodiscard]] const auto& sbt_buffer() const noexcept { return sbt_buffer_; }
+        [[nodiscard]] const auto& sbt_raygen_region() const noexcept { return sbt_raygen_region_; }
+        [[nodiscard]] const auto& sbt_miss_region() const noexcept { return sbt_miss_region_; }
+        [[nodiscard]] const auto& sbt_hit_region() const noexcept { return sbt_hit_region_; }
+        [[nodiscard]] const auto& sbt_callable_region() const noexcept { return sbt_callable_region_; }
 
         [[nodiscard]] gfx::handles::ShaderProgram render_handles() const;
 
@@ -63,5 +69,10 @@ namespace nasral::res
         Loader<Data>::Ptr loader_;
         gfx::ShaderProgramType program_type_;
         vk::UniquePipeline vk_pipeline_;
+        std::unique_ptr<vk::utils::Buffer> sbt_buffer_;
+        vk::StridedDeviceAddressRegionKHR sbt_raygen_region_{};
+        vk::StridedDeviceAddressRegionKHR sbt_miss_region_{};
+        vk::StridedDeviceAddressRegionKHR sbt_hit_region_{};
+        vk::StridedDeviceAddressRegionKHR sbt_callable_region_{};
     };
 }

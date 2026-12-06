@@ -184,6 +184,11 @@ namespace nasral::gfx
         struct ShaderProgram
         {
             vk::Pipeline pipeline = VK_NULL_HANDLE;
+            vk::StridedDeviceAddressRegionKHR raygen_region{};
+            vk::StridedDeviceAddressRegionKHR miss_region{};
+            vk::StridedDeviceAddressRegionKHR hit_region{};
+            vk::StridedDeviceAddressRegionKHR callable_region{};
+
             [[nodiscard]] explicit operator bool() const noexcept{
                 return pipeline;
             }
