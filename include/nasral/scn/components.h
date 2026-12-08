@@ -39,6 +39,8 @@ namespace nasral::scn
     {
         std::array<gfx::MeshSkeletonNodeDesc, gfx::kMaxMeshSkeletonNodes> nodes = {};
         std::array<gfx::MeshSkeletonBoneDesc, gfx::kMaxMeshSkeletonBones> bones = {};
+        std::array<glm::mat4, gfx::kMaxMeshSkeletonNodes> local_transforms = {};
+        std::array<glm::mat4, gfx::kMaxMeshSkeletonBones> skinning_transforms = {};
         uint32_t node_count = 0;
         uint32_t bone_count = 0;
     };

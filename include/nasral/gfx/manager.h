@@ -29,7 +29,7 @@ namespace nasral::gfx
 
         void update_cam_uniforms(const uniforms::Camera& uniforms, uint32_t index) const;
         void update_obj_uniforms(const uniforms::Object& uniforms, uint32_t index) const;
-        void update_mesh_skeleton_bone(uint32_t skeleton_index, uint32_t bone_index, const glm::mat4& transform) const;
+        void update_mesh_skeleton(const uniforms::MeshSkeleton& uniforms, uint32_t index) const;
         void update_mat_uniforms(const uniforms::Material& uniforms, uint32_t index) const;
         void update_mat_textures(const TextureBindingInfo& info, uint32_t index) const;
         void update_screen_pass_uniforms(const uniforms::ScreenPass& uniforms, uint32_t index) const;

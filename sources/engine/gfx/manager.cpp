@@ -109,19 +109,18 @@ namespace nasral::gfx
             &uniforms);
     }
 
-    void Manager::update_mesh_skeleton_bone(
-        const uint32_t skeleton_index,
-        const uint32_t bone_index,
-        const glm::mat4& transform) const
+    void Manager::update_mesh_skeleton(const uniforms::MeshSkeleton& uniforms, const uint32_t index) const
     {
-        assert(skeleton_index < kMaxMeshSkeletons);
-        assert(bone_index < kMaxMeshSkeletonBones);
+        assert(index < kMaxMeshSkeletons);
+        assert(uniforms.count < kMaxMeshSkeletonBones);
 
+        const auto& pd = renderer()->vk_device().physical_device();
         const auto& ubo = renderer()->vk_uniform_buffer(UniformBufferType::eMeshSkeletons);
-        assert(ubo.is_mapped());
 
-        const auto offset = sizeof(glm::mat4) * (skeleton_index * kMaxMeshSkeletonBones + bone_index);
-        ubo.update_mapped(offset, sizeof(glm::mat4), &transform);
+        ubo.update_mapped(
+            sbo_offset<uniforms::MeshSkeleton>(pd, index),
+            aligned_sbo<uniforms::MeshSkeleton>(pd),
+            &uniforms);
     }
 
     void Manager::update_mat_uniforms(const uniforms::Material &uniforms, const uint32_t index) const {

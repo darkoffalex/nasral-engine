@@ -10,6 +10,7 @@
 static const uint MAX_OBJECTS = 1024;
 static const uint MAX_MATERIALS = 128;
 static const uint MAX_LIGHTS = 64;
+static const uint MAX_SKELETON_BONES = 32;
 
 // ============================================================================
 // Входные и промежуточные структуры данных
@@ -69,7 +70,6 @@ struct PushConstants
     uint obj_index;
     uint mat_stride;
     uint skeleton_index;
-    uint skeleton_bone_count;
 };
 [[vk::push_constant]] PushConstants pc_push;
 
@@ -92,8 +92,13 @@ struct ObjectTransforms
 };
 [[vk::binding(0, 1)]] StructuredBuffer<ObjectTransforms> s_objects;
 
-// Матрицы костей скелетов (set = 5, binding = 0)
-[[vk::binding(0, 5)]] StructuredBuffer<float4x4> s_mesh_skeletons;
+// Данные скелетов мешей (set = 5, binding = 0)
+struct MeshSkeleton
+{
+    float4x4 transforms[MAX_SKELETON_BONES];
+    uint count;
+};
+[[vk::binding(0, 5)]] StructuredBuffer<MeshSkeleton> s_mesh_skeletons;
 
 // Параметры материала (set = 2, binding = 0)
 [[vk::binding(0, 2)]] ByteAddressBuffer s_materials;
@@ -134,13 +139,36 @@ VertexOutput vertexMain(VertexInput input)
     float4x4 model = s_objects[pc_push.obj_index].model;
     float3x3 normal_mat = (float3x3)s_objects[pc_push.obj_index].normals;
 
+    float4 local_pos = float4(input.position, 1.0);
+    float3 local_norm = input.normal;
+
+    // Скелетная деформация (скиннинг)
+    if (s_mesh_skeletons[pc_push.skeleton_index].count > 0)
+    {
+        float4 skinned_pos = float4(0.0);
+        float3 skinned_normal = float3(0.0);
+
+        for (int i = 0; i < 4; ++i)
+        {
+            uint bone_idx = input.bone_indices[i];
+            float weight = input.bone_weight[i];
+            float4x4 bone_mat = s_mesh_skeletons[pc_push.skeleton_index].transforms[bone_idx];
+
+            skinned_pos += mul(bone_mat, float4(input.position, 1.0)) * weight;
+            skinned_normal += mul((float3x3)bone_mat, input.normal) * weight;
+        }
+
+        local_pos = skinned_pos;
+        local_norm = skinned_normal;
+    }
+
     // Позиция в мировом пространстве
-    float4 world_pos = mul(model, float4(input.position, 1.0));
+    float4 world_pos = mul(model, local_pos);
 
     // Заполнение выходов
     output.uv = input.uv;
     output.color = input.color.rgb;
-    output.normal = mul(normal_mat, input.normal);
+    output.normal = mul(normal_mat, local_norm);
     output.position = world_pos.xyz;
     output.clipPosition = mul(u_camera.proj, mul(u_camera.view, world_pos));
 

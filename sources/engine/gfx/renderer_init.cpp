@@ -500,7 +500,7 @@ namespace nasral::gfx
 
             // Push-константы layout-а растеризации
             std::vector push_constants{
-                // Индексы объекта, материала и скелета, шаг буфера материала и число костей
+                // Индексы объекта, материала и скелета, шаг буфера материала
                 vk::PushConstantRange()
                     .setStageFlags(vk::ShaderStageFlagBits::eVertex|vk::ShaderStageFlagBits::eFragment)
                     .setSize(sizeof(RasterizationPushConstants))
@@ -819,7 +819,7 @@ namespace nasral::gfx
             // Выделить uniform буфер для матриц костей скелетов
             vk_uniform_buffers_[UniformBufferType::eMeshSkeletons] = std::make_unique<vk::utils::Buffer>(
                 vk_device_.get(),
-                sizeof(glm::mat4) * kMaxMeshSkeletonBones * kMaxMeshSkeletons,
+                size_align(sizeof(uniforms::MeshSkeleton), sbo_alignment) * kMaxMeshSkeletons,
                 vk::BufferUsageFlagBits::eStorageBuffer,
                 vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
@@ -905,7 +905,7 @@ namespace nasral::gfx
             buffer_infos.emplace_back(vk::DescriptorBufferInfo()
                 .setBuffer(vk_uniform_buffers_[UniformBufferType::eMeshSkeletons]->vk_buffer())
                 .setOffset(0)
-                .setRange(sizeof(glm::mat4) * kMaxMeshSkeletonBones * kMaxMeshSkeletons));
+                .setRange(sizeof(uniforms::MeshSkeleton) * kMaxMeshSkeletons));
 
             writes.emplace_back(vk::WriteDescriptorSet()
                 .setDstSet(vk_rendering_d_sets_[UniformRasterDSetType::eMeshSkeletonsUBOs].get())

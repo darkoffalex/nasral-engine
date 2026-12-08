@@ -120,20 +120,73 @@ namespace nasral::scn
 
     void MeshSkeletonView::set_skeleton_data(const gfx::MeshSkeletonDesc& desc)
     {
+        // Компонент скелета меша
         auto&[
             nodes,
             bones,
+            local_transforms,
+            skinning_transforms,
             node_count,
             bone_count] = get<MeshSkeletonComponent>();
 
+        // Количество узлов и костей
         node_count = std::min(static_cast<uint32_t>(desc.nodes.size()), gfx::kMaxMeshSkeletonNodes);
         for (size_t i = 0; i < node_count; ++i) {
             nodes[i] = desc.nodes[i];
+            local_transforms[i] = desc.nodes[i].bind_local_transform;
         }
+
+        // Количество костей (влияющих на вершины меша)
         bone_count = std::min(static_cast<uint32_t>(desc.bones.size()), gfx::kMaxMeshSkeletonBones);
         for (size_t i = 0; i < bone_count; ++i) {
             bones[i] = desc.bones[i];
         }
+
+        recalculate_skinning_matrices();
         invalidate_ubo();
+    }
+
+    void MeshSkeletonView::recalculate_skinning_matrices()
+    {
+        // Компонент скелета меша
+        auto&[
+            nodes,
+            bones,
+            local_transforms,
+            skinning_transforms,
+            node_count,
+            bone_count] = get<MeshSkeletonComponent>();
+
+        if (node_count == 0 || bone_count == 0) {
+            return;
+        }
+
+        // Буфер глобальных матриц для всех узлов скелета (4 КБ на стеке)
+        std::array<glm::mat4, gfx::kMaxMeshSkeletonNodes> global_transforms{};
+
+        // Линейный проход по узлам для вычисления их глобальных трансформаций.
+        // Так как узлы топологически отсортированы (родитель всегда идет раньше ребенка),
+        // рекурсия не требуется.
+        for (uint32_t i = 0; i < node_count; ++i)
+        {
+            // Если узел корневой — его глобальная матрица равна локальной
+            if (const auto& node = nodes[i]; node.parent_index == -1) {
+                global_transforms[i] = local_transforms[i];
+            } else {
+                assert(node.parent_index < static_cast<int32_t>(i) && "Invalid topological order of skeleton nodes");
+                // Глобальная матрица родителя * локальная матрица текущего узла
+                global_transforms[i] = global_transforms[node.parent_index] * local_transforms[i];
+            }
+        }
+
+        // Вычисление итоговых матриц скиннинга для шейдера
+        for (uint32_t b = 0; b < bone_count; ++b)
+        {
+            const auto& bone = bones[b];
+            assert(bone.node_index < node_count && "Bone points to invalid node index");
+
+            // Model Space (Bind Pose) -> Local Bone Space -> Model Space (Current Pose)
+            skinning_transforms[b] = global_transforms[bone.node_index] * bone.inverse_bind_matrix;
+        }
     }
 }

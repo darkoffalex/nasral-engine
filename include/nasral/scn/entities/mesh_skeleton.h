@@ -43,6 +43,9 @@ namespace nasral::scn
 
         void invalidate_ubo() const;
         void set_skeleton_data(const gfx::MeshSkeletonDesc& desc);
+
+    private:
+        void recalculate_skinning_matrices();
     };
 
     template<>

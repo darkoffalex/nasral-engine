@@ -640,8 +640,7 @@ namespace nasral::gfx
         const uint32_t index_count,
         const uint32_t obj_uniform_idx,
         const uint32_t mat_uniform_idx,
-        const uint32_t skeleton_index,
-        const uint32_t skeleton_bone_count)
+        const uint32_t skeleton_index)
     {
         ENSURE_COMMANDS
         ENSURE_PASS
@@ -657,8 +656,7 @@ namespace nasral::gfx
             mat_uniform_idx,
             obj_uniform_idx,
             static_cast<uint32_t>(mat_stride),
-            skeleton_index,
-            skeleton_bone_count
+            skeleton_index
         };
 
         // Передать push-константы

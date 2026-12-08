@@ -45,7 +45,6 @@ namespace nasral::gfx
         uint32_t obj_index;
         uint32_t mat_stride;
         uint32_t skeleton_index;
-        uint32_t skeleton_bone_count;
     };
 
     typedef std::tuple<
@@ -245,6 +244,12 @@ namespace nasral::gfx
             glm::mat4 normals = glm::identity<glm::mat4>();
         };
 
+        struct MeshSkeleton
+        {
+            std::array<glm::mat4, kMaxMeshSkeletonBones> transforms{};
+            uint32_t count = 0;
+        };
+
         struct MaterialPhong
         {
             glm::vec4 color = glm::vec4(1.0f);
@@ -407,12 +412,15 @@ namespace nasral::gfx
     {
         std::string name;
         int32_t parent_index = -1;
+        // Локальная матрица трансформации узла относительно родительского узла в позе привязки
         glm::mat4 bind_local_transform = glm::mat4(1.0f);
     };
 
     struct MeshSkeletonBoneDesc
     {
         uint32_t node_index = 0;
+        // Переводит вершину из пространства модели в локальную систему координат кости
+        // Обратна глобальной матрице трансформации кости в позе привязки
         glm::mat4 inverse_bind_matrix = glm::mat4(1.0f);
     };
 
