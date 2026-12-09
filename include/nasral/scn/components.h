@@ -33,6 +33,7 @@ namespace nasral::scn
         ecs::EntityIds<gfx::kMaxMeshMaterials> materials = {};
         std::array<bool, gfx::kMaxMeshMaterials> materials_requested = {false};
         ecs::EntityId skeleton = ecs::EntityId::invalid();
+        bool skeleton_requested = false;
     };
 
     struct MeshSkeletonComponent

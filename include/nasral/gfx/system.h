@@ -39,6 +39,10 @@ namespace nasral::gfx
         void update_obj_dynamic_ubo() const;
         void update_obj_mesh_handles() const;
 
+        // Скелеты (UBO)
+        void update_skeleton_static_ubo() const;
+        void update_skeleton_dynamic_ubo() const;
+
         // Источники света (UBO)
         void update_light_static_ubo() const;
         void update_light_dynamic_ubo() const;

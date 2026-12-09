@@ -231,11 +231,15 @@ namespace nasral::scn
             engine()->gfx()->object_ubo_ids().release(ui.index);
 
             // Уменьшить кол-во ссылок на entity материалов
-            auto& [materials, requested, skeleton] = engine()->ecs()->get_component<MeshComponent>(e);
-            for (size_t i = 0; i < materials.size(); ++i){
-                if (!requested[i]) continue;
-                if (!engine()->ecs()->is_valid(materials[i])) continue;
-                ecs::dec_entity_refs(engine()->ecs(), materials[i]);
+            auto& mesh = engine()->ecs()->get_component<MeshComponent>(e);
+            for (size_t i = 0; i < mesh.materials.size(); ++i){
+                if (!mesh.materials_requested[i]) continue;
+                if (!engine()->ecs()->is_valid(mesh.materials[i])) continue;
+                ecs::dec_entity_refs(engine()->ecs(), mesh.materials[i]);
+            }
+
+            if (mesh.skeleton_requested && engine()->ecs()->is_valid(mesh.skeleton)) {
+                ecs::dec_entity_refs(engine()->ecs(), mesh.skeleton);
             }
 
             // Пометить для освобождения ресурсов

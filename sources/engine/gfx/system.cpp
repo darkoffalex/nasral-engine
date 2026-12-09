@@ -8,6 +8,7 @@
 #include <nasral/ecs/utils.h>
 #include <nasral/res/components.h>
 #include <nasral/scn/components.h>
+#include <nasral/scn/entities/mesh_skeleton.h>
 #include <nasral/res/objects/texture.h>
 #include <nasral/res/objects/mesh.h>
 #include <nasral/res/objects/shader_program.h>
@@ -41,6 +42,10 @@ namespace nasral::gfx
         update_obj_static_ubo();
         update_obj_dynamic_ubo();
         update_obj_mesh_handles();
+
+        // Скелеты
+        update_skeleton_static_ubo();
+        update_skeleton_dynamic_ubo();
 
         // Источники света
         update_light_static_ubo();
@@ -484,6 +489,62 @@ namespace nasral::gfx
         }
     }
 
+    void System::update_skeleton_static_ubo() const
+    {
+        using Skeleton  = scn::MeshSkeletonComponent;
+        using UniformId = UniformIndexComponent;
+        using Render    = RenderComponent;
+        using Dirty     = DirtyUnformComponent;
+
+        for (const auto& [e, skeleton, ui, r_tag, d_tag] : engine()->ecs()->view<
+            Skeleton,
+            UniformId,
+            Render,
+            Dirty>())
+        {
+            auto skeleton_view = engine()->ecs()->as_view<scn::MeshSkeletonView>(e);
+            if (!skeleton_view) continue;
+
+            skeleton_view->recalculate_skinning_matrices();
+
+            uniforms::MeshSkeleton uniforms = {};
+            uniforms.count = skeleton.bone_count;
+            uniforms.transforms = skeleton.skinning_transforms;
+
+            engine()->gfx()->update_mesh_skeleton(uniforms, ui.index);
+            engine()->ecs()->remove_components<Dirty>(e);
+        }
+    }
+
+    void System::update_skeleton_dynamic_ubo() const
+    {
+        using Skeleton  = scn::MeshSkeletonComponent;
+        using UniformId = UniformIndexComponent;
+        using State     = UniformStateComponent;
+        using Render    = RenderComponent;
+
+        for (auto&& [e, skeleton, ui, state, r_tag] : engine()->ecs()->view<
+            Skeleton,
+            UniformId,
+            State,
+            Render>())
+        {
+            if (!state.is_dirty) continue;
+
+            auto skeleton_view = engine()->ecs()->as_view<scn::MeshSkeletonView>(e);
+            if (!skeleton_view) continue;
+
+            skeleton_view->recalculate_skinning_matrices();
+
+            uniforms::MeshSkeleton uniforms = {};
+            uniforms.count = skeleton.bone_count;
+            uniforms.transforms = skeleton.skinning_transforms;
+
+            engine()->gfx()->update_mesh_skeleton(uniforms, ui.index);
+            state.is_dirty = false;
+        }
+    }
+
     void System::update_light_static_ubo() const
     {
         // Алиасы компонентов
@@ -691,6 +752,24 @@ namespace nasral::gfx
             Mesh,
             Render>(ecs::kMaskOf<DirtyHandles>))
         {
+            uint32_t skeleton_index = 0;
+            bool has_skeleton = false;
+            if (mesh.skeleton != ecs::EntityId::invalid()) {
+                auto* ecs_manager = engine()->ecs();
+                if (!ecs_manager->is_valid(mesh.skeleton)) continue;
+
+                if (!mesh.skeleton_requested) {
+                    mesh.skeleton_requested = true;
+                    ecs::inc_entity_refs(ecs_manager, mesh.skeleton);
+                }
+
+                const auto skeleton_view = ecs_manager->as_view<scn::MeshSkeletonView>(mesh.skeleton);
+                if (!skeleton_view || !skeleton_view->is_ready()) continue;
+
+                skeleton_index = skeleton_view->get<UniformIndexComponent>().index;
+                has_skeleton = true;
+            }
+
             if (!mh.mesh){
                 log_warn("Missing render handles for renderable mesh entity " + e.to_string());
             }
@@ -724,11 +803,20 @@ namespace nasral::gfx
 
                 // Привязать шейдерную программу
                 subsystem()->renderer()->cmd_bind_shader_program(mat_view->shader_program());
-                subsystem()->renderer()->cmd_draw_bound_geometry(
-                    surface.index_offset,
-                    surface.index_count,
-                    ui.index,
-                    mat_view->uniform_index());
+                if (has_skeleton) {
+                    subsystem()->renderer()->cmd_draw_bound_geometry(
+                        surface.index_offset,
+                        surface.index_count,
+                        ui.index,
+                        mat_view->uniform_index(),
+                        skeleton_index);
+                } else {
+                    subsystem()->renderer()->cmd_draw_bound_geometry(
+                        surface.index_offset,
+                        surface.index_count,
+                        ui.index,
+                        mat_view->uniform_index());
+                }
             }
         }
     }

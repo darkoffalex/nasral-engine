@@ -10,7 +10,8 @@
     scn::MeshSkeletonComponent, \
     res::ResourcesComponent, \
     gfx::UniformIndexComponent, \
-    gfx::RenderComponent
+    gfx::RenderComponent, \
+    ecs::RefsCountComponent
 
 #define SCN_MESH_SKELETON_STATIC_COMPONENTS \
     gfx::DirtyUnformComponent
@@ -36,16 +37,16 @@ namespace nasral::scn
 
         [[nodiscard]] const res::ResourceId& mesh_resource() const;
         [[nodiscard]] const res::Status& mesh_resource_status() const;
+        [[nodiscard]] bool is_ready() const;
         [[nodiscard]] bool is_dynamic() const;
 
         void set_mesh_resource(const res::ResourceId& resource_id) const;
         void reset_mesh_resource() const;
-
-        void invalidate_ubo() const;
         void set_skeleton_data(const gfx::MeshSkeletonDesc& desc);
-
-    private:
         void recalculate_skinning_matrices();
+
+    protected:
+        void invalidate_ubo() const;
     };
 
     template<>

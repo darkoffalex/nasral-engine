@@ -34,6 +34,7 @@ namespace nasral::scn
                 res_c,
                 ubo_c,
                 gfx::RenderComponent{},
+                ecs::RefsCountComponent{},
                 gfx::UniformStateComponent{true} // Динамический тег
             );
         } else {
@@ -42,6 +43,7 @@ namespace nasral::scn
                 res_c,
                 ubo_c,
                 gfx::RenderComponent{},
+                ecs::RefsCountComponent{},
                 gfx::DirtyUnformComponent{} // Статический тег
             );
         }
@@ -57,6 +59,14 @@ namespace nasral::scn
     const res::Status& MeshSkeletonView::mesh_resource_status() const
     {
         return get<res::ResourcesComponent>().statuses[static_cast<size_t>(ResIndices::eMesh)];
+    }
+
+    bool MeshSkeletonView::is_ready() const
+    {
+        const auto* ecs = engine()->ecs();
+        return ecs->is_valid(id())
+            && ecs->has<res::LoadedComponent>(id())
+            && mesh_resource_status() == res::Status::eLoaded;
     }
 
     bool MeshSkeletonView::is_dynamic() const

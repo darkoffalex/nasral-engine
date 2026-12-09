@@ -117,23 +117,31 @@ namespace nasral::scn
     void MeshView::set_material(const ecs::EntityId& material, const size_t index)
     {
         // Компонент меша (материалы и статус запроса материала)
-        auto& [materials, requested, skeleton] = get<MeshComponent>();
-        assert(index < materials.size());
+        auto& mesh = get<MeshComponent>();
+        assert(index < mesh.materials.size());
         assert(engine()->ecs()->is_valid(material));
 
         // Уменьшить кол-во ссылок у предыдущего материала
-        if (requested[index]){
-            ecs::dec_entity_refs(engine()->ecs(), materials[index]);
-            requested[index] = false;
+        if (mesh.materials_requested[index]){
+            ecs::dec_entity_refs(engine()->ecs(), mesh.materials[index]);
+            mesh.materials_requested[index] = false;
         }
 
         // Задать новый материал
-        materials[index] = material;
+        mesh.materials[index] = material;
     }
 
     void MeshView::set_skeleton(const ecs::EntityId& skeleton)
     {
-        get<MeshComponent>().skeleton = skeleton;
+        auto& mesh = get<MeshComponent>();
+        if (mesh.skeleton == skeleton) return;
+
+        if (mesh.skeleton_requested && engine()->ecs()->is_valid(mesh.skeleton)) {
+            ecs::dec_entity_refs(engine()->ecs(), mesh.skeleton);
+        }
+
+        mesh.skeleton = skeleton;
+        mesh.skeleton_requested = false;
     }
 
     void MeshView::set_mesh_resource(const res::ResourceId& resource_id) const
@@ -165,11 +173,13 @@ namespace nasral::scn
 
     void MeshView::reset_materials() const
     {
-        auto& [materials, requested, skeleton] = engine()->ecs()->get_component<MeshComponent>(id());
-        for (size_t i = 0; i < materials.size(); ++i){
-            if (!requested[i]) continue;
-            if (!engine()->ecs()->is_valid(materials[i])) continue;
-            ecs::dec_entity_refs(engine()->ecs(), materials[i]);
+        auto& mesh = engine()->ecs()->get_component<MeshComponent>(id());
+        for (size_t i = 0; i < mesh.materials.size(); ++i){
+            if (!mesh.materials_requested[i]) continue;
+            if (engine()->ecs()->is_valid(mesh.materials[i])) {
+                ecs::dec_entity_refs(engine()->ecs(), mesh.materials[i]);
+            }
+            mesh.materials_requested[i] = false;
         }
     }
 
