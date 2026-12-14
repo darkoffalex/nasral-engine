@@ -70,6 +70,10 @@ struct CameraData
     float4x4 view_inverse;
     float4x4 proj_inverse;
     float4 position;
+    float near_plane;
+    float far_plane;
+    float rt_t_min;
+    float rt_t_max;
 };
 [[vk::binding(0, 1)]] ConstantBuffer<CameraData> u_camera;
 

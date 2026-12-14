@@ -139,26 +139,38 @@ namespace nasral::gfx
 
     void Manager::update_mat_textures(const TextureBindingInfo &info, const uint32_t index) const {
         const auto& ld = renderer()->vk_device().logical_device();
-        const auto& ds = renderer()->vk_rasterization_d_set(UniformRasterDSetType::eMaterialTextures);
+        const auto& raster_ds = renderer()->vk_rasterization_d_set(UniformRasterDSetType::eMaterialTextures);
+        const auto& raytracing_ds = renderer()->vk_raytracing_d_set(UniformRaytracingDSetType::eMaterialTextures);
         const auto& ts = renderer()->vk_texture_sampler(info.sampler_type);
 
         assert(index < kMaxMaterials);
-        assert(ds);
+        assert(raster_ds);
+        assert(raytracing_ds);
 
         vk::DescriptorImageInfo image_info{};
         image_info.setSampler(ts)
                   .setImageView(info.texture.image_view)
                   .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
-        vk::WriteDescriptorSet write{};
-        write.setDstSet(ds)
-             .setDstBinding(static_cast<uint32_t>(info.type))
-             .setDstArrayElement(index) // Индекс объекта в массиве дескрипторов
-             .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-             .setDescriptorCount(1)
-             .setImageInfo(image_info);
+        const auto binding = static_cast<uint32_t>(info.type);
+        std::array writes{
+            vk::WriteDescriptorSet()
+                .setDstSet(raster_ds)
+                .setDstBinding(binding)
+                .setDstArrayElement(index)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setImageInfo(image_info),
+            vk::WriteDescriptorSet()
+                .setDstSet(raytracing_ds)
+                .setDstBinding(binding)
+                .setDstArrayElement(index)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setImageInfo(image_info)
+        };
 
-        ld.updateDescriptorSets({write}, {});
+        ld.updateDescriptorSets(writes, {});
     }
 
     void Manager::update_screen_pass_uniforms(const uniforms::ScreenPass &uniforms, const uint32_t index) const {

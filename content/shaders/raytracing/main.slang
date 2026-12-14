@@ -5,6 +5,10 @@ struct CameraData
     float4x4 view_inverse;
     float4x4 proj_inverse;
     float4 position;
+    float near_plane;
+    float far_plane;
+    float rt_t_min;
+    float rt_t_max;
 };
 
 struct RayPayload
@@ -31,11 +35,45 @@ struct MeshGeometryInfo
 };
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraData> u_camera;
-[[vk::binding(0, 1)]] RaytracingAccelerationStructure u_tlas;
-[[vk::binding(1, 1)]] StructuredBuffer<MeshGeometryInfo> scene_geometries;
-[[vk::binding(2, 1)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_color;
-[[vk::binding(3, 1)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_geometry;
-[[vk::binding(4, 1)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_normal;
+[[vk::binding(0, 1)]] ByteAddressBuffer s_materials;
+
+static const uint MAX_MATERIALS = 128;
+static const uint MAX_LIGHTS = 64;
+[[vk::binding(0, 2)]] Sampler2D t_mat_albedo[MAX_MATERIALS];
+[[vk::binding(1, 2)]] Sampler2D t_mat_normal[MAX_MATERIALS];
+[[vk::binding(2, 2)]] Sampler2D t_mat_roughness[MAX_MATERIALS];
+[[vk::binding(3, 2)]] Sampler2D t_mat_height[MAX_MATERIALS];
+[[vk::binding(4, 2)]] Sampler2D t_mat_metallic[MAX_MATERIALS];
+[[vk::binding(5, 2)]] Sampler2D t_mat_ao[MAX_MATERIALS];
+[[vk::binding(6, 2)]] Sampler2D t_mat_emission[MAX_MATERIALS];
+
+struct LightSource
+{
+    float4 position;
+    float4 direction;
+    float4 color;
+    float4x4 space;
+    float quadratic;
+    float radius;
+    float intensity;
+    float cutoff_angle_in;
+    float cutoff_angle_out;
+    uint type;
+};
+[[vk::binding(0, 3)]] StructuredBuffer<LightSource> s_lights;
+
+struct LightIndices
+{
+    uint count;
+    uint active_indices[MAX_LIGHTS];
+};
+[[vk::binding(1, 3)]] StructuredBuffer<LightIndices> s_light_indices;
+
+[[vk::binding(0, 4)]] RaytracingAccelerationStructure u_tlas;
+[[vk::binding(1, 4)]] StructuredBuffer<MeshGeometryInfo> scene_geometries;
+[[vk::binding(2, 4)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_color;
+[[vk::binding(3, 4)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_geometry;
+[[vk::binding(4, 4)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_normal;
 
 [shader("raygeneration")]
 void rayGenMain()
@@ -51,8 +89,9 @@ void rayGenMain()
     RayDesc ray;
     ray.Origin = u_camera.position.xyz;
     ray.Direction = normalize(mul(u_camera.view_inverse, float4(view_position.xyz, 0.0)).xyz);
-    ray.TMin = 0.001;
-    ray.TMax = 100000.0;
+    float cos_theta = max(-normalize(view_position.xyz).z, 0.0001);
+    ray.TMin = u_camera.rt_t_min;
+    ray.TMax = u_camera.rt_t_max;
 
     RayPayload payload;
     payload.color = float3(0.0, 0.0, 0.0);

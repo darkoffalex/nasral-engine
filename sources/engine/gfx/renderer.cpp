@@ -675,6 +675,9 @@ namespace nasral::gfx
         const auto& pipeline_layout = vk_uniform_layout(ShaderProgramType::eRaytracing).vk_pipeline_layout();
         const std::array descriptor_sets{
             vk_raytracing_d_sets_[UniformRaytracingDSetType::eViewUBO].get(),
+            vk_raytracing_d_sets_[UniformRaytracingDSetType::eMaterialUBOs].get(),
+            vk_raytracing_d_sets_[UniformRaytracingDSetType::eMaterialTextures].get(),
+            vk_raytracing_d_sets_[UniformRaytracingDSetType::eLightUBOs].get(),
             vk_raytracing_d_sets_per_frame_[frame_index()].get()
         };
         vk_command_buffer().bindDescriptorSets(
@@ -961,7 +964,7 @@ namespace nasral::gfx
             .setDstStageMask(vk::PipelineStageFlagBits2::eFragmentShader)
             .setDstAccessMask(vk::AccessFlagBits2::eShaderRead)
             .setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
-            .setNewLayout(source_layout)
+            .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
             .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
             .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
             .setImage(src_image.image())

@@ -617,11 +617,81 @@ namespace nasral::gfx
                     },
                     1
                 },
-                // set = 1: (eRayTracingContext)
+                // set = 1: (eMaterialUBOs)
+                {
+                    {
+                        {0, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eClosestHitKHR}
+                    },
+                    1
+                },
+                // set = 2: (eMaterialTextures)
+                {
+                    {
+                        {
+                            static_cast<uint32_t>(TextureType::eAlbedoColor),
+                            kMaxMaterials,
+                            vk::DescriptorType::eCombinedImageSampler,
+                            vk::ShaderStageFlagBits::eClosestHitKHR,
+                            vk::DescriptorBindingFlagBitsEXT::ePartiallyBound | vk::DescriptorBindingFlagBitsEXT::eUpdateAfterBind
+                        },
+                        {
+                            static_cast<uint32_t>(TextureType::eNormal),
+                            kMaxMaterials,
+                            vk::DescriptorType::eCombinedImageSampler,
+                            vk::ShaderStageFlagBits::eClosestHitKHR,
+                            vk::DescriptorBindingFlagBitsEXT::ePartiallyBound | vk::DescriptorBindingFlagBitsEXT::eUpdateAfterBind
+                        },
+                        {
+                            static_cast<uint32_t>(TextureType::eRoughOrSpec),
+                            kMaxMaterials,
+                            vk::DescriptorType::eCombinedImageSampler,
+                            vk::ShaderStageFlagBits::eClosestHitKHR,
+                            vk::DescriptorBindingFlagBitsEXT::ePartiallyBound | vk::DescriptorBindingFlagBitsEXT::eUpdateAfterBind
+                        },
+                        {
+                            static_cast<uint32_t>(TextureType::eHeight),
+                            kMaxMaterials,
+                            vk::DescriptorType::eCombinedImageSampler,
+                            vk::ShaderStageFlagBits::eClosestHitKHR,
+                            vk::DescriptorBindingFlagBitsEXT::ePartiallyBound | vk::DescriptorBindingFlagBitsEXT::eUpdateAfterBind
+                        },
+                        {
+                            static_cast<uint32_t>(TextureType::eMetalOrReflect),
+                            kMaxMaterials,
+                            vk::DescriptorType::eCombinedImageSampler,
+                            vk::ShaderStageFlagBits::eClosestHitKHR,
+                            vk::DescriptorBindingFlagBitsEXT::ePartiallyBound | vk::DescriptorBindingFlagBitsEXT::eUpdateAfterBind
+                        },
+                        {
+                            static_cast<uint32_t>(TextureType::eAO),
+                            kMaxMaterials,
+                            vk::DescriptorType::eCombinedImageSampler,
+                            vk::ShaderStageFlagBits::eClosestHitKHR,
+                            vk::DescriptorBindingFlagBitsEXT::ePartiallyBound | vk::DescriptorBindingFlagBitsEXT::eUpdateAfterBind
+                        },
+                        {
+                            static_cast<uint32_t>(TextureType::eEmission),
+                            kMaxMaterials,
+                            vk::DescriptorType::eCombinedImageSampler,
+                            vk::ShaderStageFlagBits::eClosestHitKHR,
+                            vk::DescriptorBindingFlagBitsEXT::ePartiallyBound | vk::DescriptorBindingFlagBitsEXT::eUpdateAfterBind
+                        }
+                    },
+                    1
+                },
+                // set = 3: (eLightUBOs)
+                {
+                    {
+                        {0, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eClosestHitKHR},
+                        {1, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eClosestHitKHR}
+                    },
+                    1
+                },
+                // set = 4: (eRayTracingContext)
                 {
                     {
                         // binding 0: TLAS (структура ускорения верхнего уровня для обхода сцены)
-                        {0, 1, vk::DescriptorType::eAccelerationStructureKHR, vk::ShaderStageFlagBits::eRaygenKHR},
+                        {0, 1, vk::DescriptorType::eAccelerationStructureKHR, vk::ShaderStageFlagBits::eRaygenKHR | vk::ShaderStageFlagBits::eClosestHitKHR},
                         // binding 1: Буфер описания геометрии мешей сцены (Scene Data / MeshGeometryInfo)
                         {1, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eRaygenKHR | vk::ShaderStageFlagBits::eClosestHitKHR},
                         // binding 2: Выходная текстура цвета (Color)
@@ -970,6 +1040,13 @@ namespace nasral::gfx
         // Выделить дескрипторный набор для источников света
         vk_rendering_d_sets_[UniformRasterDSetType::eLightUBOs] =
             std::move(ul_rasterize->allocate_sets(static_cast<size_t>(UniformRasterDSetType::eLightUBOs), 1).front());
+        // Выделить наборы трассировки для параметров материалов, текстур и источников света
+        vk_raytracing_d_sets_[UniformRaytracingDSetType::eMaterialUBOs] =
+            std::move(ul_raytracing->allocate_sets(static_cast<size_t>(UniformRaytracingDSetType::eMaterialUBOs), 1).front());
+        vk_raytracing_d_sets_[UniformRaytracingDSetType::eMaterialTextures] =
+            std::move(ul_raytracing->allocate_sets(static_cast<size_t>(UniformRaytracingDSetType::eMaterialTextures), 1).front());
+        vk_raytracing_d_sets_[UniformRaytracingDSetType::eLightUBOs] =
+            std::move(ul_raytracing->allocate_sets(static_cast<size_t>(UniformRaytracingDSetType::eLightUBOs), 1).front());
 
         // Выделить дескрипторные наборы пост-процессинга (текстуры кадровых буферов)
         auto pp_sets = ul_screen_pass->allocate_sets(static_cast<size_t>(UniformScreenDSetType::eFrameTextures), config().max_frames_in_flight);
@@ -1111,10 +1188,18 @@ namespace nasral::gfx
             buffer_infos.emplace_back(vk::DescriptorBufferInfo()
                 .setBuffer(vk_uniform_buffers_[UniformBufferType::eMaterials]->vk_buffer())
                 .setOffset(0)
-                .setRange(sizeof(biggest_of_t<uniforms::Material>) * kMaxMaterials));
+                .setRange(vk_uniform_buffers_[UniformBufferType::eMaterials]->size()));
 
             writes.emplace_back(vk::WriteDescriptorSet()
                 .setDstSet(vk_rendering_d_sets_[UniformRasterDSetType::eMaterialUBOs].get())
+                .setDstBinding(0)
+                .setDstArrayElement(0)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setPBufferInfo(&buffer_infos.back()));
+
+            writes.emplace_back(vk::WriteDescriptorSet()
+                .setDstSet(vk_raytracing_d_sets_[UniformRaytracingDSetType::eMaterialUBOs].get())
                 .setDstBinding(0)
                 .setDstArrayElement(0)
                 .setDescriptorType(vk::DescriptorType::eStorageBuffer)
@@ -1143,10 +1228,18 @@ namespace nasral::gfx
             buffer_infos.emplace_back(vk::DescriptorBufferInfo()
                 .setBuffer(vk_uniform_buffers_[UniformBufferType::eLightSources]->vk_buffer())
                 .setOffset(0)
-                .setRange(sizeof(uniforms::LightSettings) * kMaxLights));
+                .setRange(vk_uniform_buffers_[UniformBufferType::eLightSources]->size()));
 
             writes.emplace_back(vk::WriteDescriptorSet()
                 .setDstSet(vk_rendering_d_sets_[UniformRasterDSetType::eLightUBOs].get())
+                .setDstBinding(0)
+                .setDstArrayElement(0)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setPBufferInfo(&buffer_infos.back()));
+
+            writes.emplace_back(vk::WriteDescriptorSet()
+                .setDstSet(vk_raytracing_d_sets_[UniformRaytracingDSetType::eLightUBOs].get())
                 .setDstBinding(0)
                 .setDstArrayElement(0)
                 .setDescriptorType(vk::DescriptorType::eStorageBuffer)
@@ -1163,6 +1256,14 @@ namespace nasral::gfx
 
             writes.emplace_back(vk::WriteDescriptorSet()
                 .setDstSet(vk_rendering_d_sets_[UniformRasterDSetType::eLightUBOs].get())
+                .setDstBinding(1)
+                .setDstArrayElement(0)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setPBufferInfo(&buffer_infos.back()));
+
+            writes.emplace_back(vk::WriteDescriptorSet()
+                .setDstSet(vk_raytracing_d_sets_[UniformRaytracingDSetType::eLightUBOs].get())
                 .setDstBinding(1)
                 .setDstArrayElement(0)
                 .setDescriptorType(vk::DescriptorType::eStorageBuffer)

@@ -58,6 +58,9 @@ namespace nasral::gfx
     enum class UniformRaytracingDSetType : uint32_t
     {
         eViewUBO = 0,
+        eMaterialUBOs,
+        eMaterialTextures,
+        eLightUBOs,
         eRayTracingContext,
         TOTAL
     };
@@ -240,6 +243,10 @@ namespace nasral::gfx
             glm::mat4 view_inverse = glm::identity<glm::mat4>();
             glm::mat4 projection_inverse = glm::identity<glm::mat4>();
             glm::vec4 position = glm::vec4(0.0f);
+            glm::float32 near_plane = 0.1f;
+            glm::float32 far_plane = 1000.0f;
+            glm::float32 rt_t_min = 0.001f;
+            glm::float32 rt_t_max = 100000.0f;
         };
 
         struct Object

@@ -766,6 +766,8 @@ namespace nasral::gfx
             // Итоговый UBO
             uniforms::Camera uniforms = {};
             uniforms.position = glm::vec4(sp.position, 1.0f);
+            uniforms.near_plane = cam.near;
+            uniforms.far_plane = cam.far;
             uniforms.view_inverse = cam_translate * cam_rotation;
             uniforms.view = glm::inverse(uniforms.view_inverse);
             uniforms.projection = glm::perspectiveRH_ZO(
