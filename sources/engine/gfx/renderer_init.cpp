@@ -617,14 +617,21 @@ namespace nasral::gfx
                     },
                     1
                 },
-                // set = 1: (eMaterialUBOs)
+                // set = 1: (eObjectUBOs)
                 {
                     {
                         {0, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eClosestHitKHR}
                     },
                     1
                 },
-                // set = 2: (eMaterialTextures)
+                // set = 2: (eMaterialUBOs)
+                {
+                    {
+                        {0, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eClosestHitKHR}
+                    },
+                    1
+                },
+                // set = 3: (eMaterialTextures)
                 {
                     {
                         {
@@ -679,7 +686,7 @@ namespace nasral::gfx
                     },
                     1
                 },
-                // set = 3: (eLightUBOs)
+                // set = 4: (eLightUBOs)
                 {
                     {
                         {0, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eClosestHitKHR},
@@ -687,7 +694,7 @@ namespace nasral::gfx
                     },
                     1
                 },
-                // set = 4: (eRayTracingContext)
+                // set = 5: (eRayTracingContext)
                 {
                     {
                         // binding 0: TLAS (структура ускорения верхнего уровня для обхода сцены)
@@ -705,9 +712,17 @@ namespace nasral::gfx
                 }
             };
 
+            std::vector push_constants{
+                vk::PushConstantRange()
+                    .setStageFlags(vk::ShaderStageFlagBits::eClosestHitKHR)
+                    .setSize(sizeof(uint32_t))
+                    .setOffset(0)
+            };
+
             vk_uniform_layouts_[ShaderProgramType::eRaytracing] = std::make_unique<vk::utils::UniformLayout>(
                 vk_device_,
-                set_layouts);
+                set_layouts,
+                push_constants);
         }
     }
 
@@ -1031,6 +1046,8 @@ namespace nasral::gfx
         // Выделить дескрипторный набор для uniform-буферов объектов (трансформации)
         vk_rendering_d_sets_[UniformRasterDSetType::eObjectUBOs] =
             std::move(ul_rasterize->allocate_sets(static_cast<size_t>(UniformRasterDSetType::eObjectUBOs), 1).front());
+        vk_raytracing_d_sets_[UniformRaytracingDSetType::eObjectUBOs] =
+            std::move(ul_raytracing->allocate_sets(static_cast<size_t>(UniformRaytracingDSetType::eObjectUBOs), 1).front());
         // Выделить дескрипторный набор для uniform-буферов материалов (блики, шероховатость и прочее)
         vk_rendering_d_sets_[UniformRasterDSetType::eMaterialUBOs] =
             std::move(ul_rasterize->allocate_sets(static_cast<size_t>(UniformRasterDSetType::eMaterialUBOs), 1).front());
@@ -1176,6 +1193,14 @@ namespace nasral::gfx
 
             writes.emplace_back(vk::WriteDescriptorSet()
                 .setDstSet(vk_rendering_d_sets_[UniformRasterDSetType::eObjectUBOs].get())
+                .setDstBinding(0)
+                .setDstArrayElement(0)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setPBufferInfo(&buffer_infos.back()));
+
+            writes.emplace_back(vk::WriteDescriptorSet()
+                .setDstSet(vk_raytracing_d_sets_[UniformRaytracingDSetType::eObjectUBOs].get())
                 .setDstBinding(0)
                 .setDstArrayElement(0)
                 .setDescriptorType(vk::DescriptorType::eStorageBuffer)

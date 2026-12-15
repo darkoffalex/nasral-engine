@@ -675,6 +675,7 @@ namespace nasral::gfx
         const auto& pipeline_layout = vk_uniform_layout(ShaderProgramType::eRaytracing).vk_pipeline_layout();
         const std::array descriptor_sets{
             vk_raytracing_d_sets_[UniformRaytracingDSetType::eViewUBO].get(),
+            vk_raytracing_d_sets_[UniformRaytracingDSetType::eObjectUBOs].get(),
             vk_raytracing_d_sets_[UniformRaytracingDSetType::eMaterialUBOs].get(),
             vk_raytracing_d_sets_[UniformRaytracingDSetType::eMaterialTextures].get(),
             vk_raytracing_d_sets_[UniformRaytracingDSetType::eLightUBOs].get(),
@@ -687,6 +688,15 @@ namespace nasral::gfx
             descriptor_sets,
             {}
         );
+
+        const auto mat_stride = static_cast<uint32_t>(
+            aligned_sbo<biggest_of_t<uniforms::Material>>(vk_device().physical_device()));
+        vk_command_buffer().pushConstants(
+            pipeline_layout,
+            vk::ShaderStageFlagBits::eClosestHitKHR,
+            0,
+            sizeof(mat_stride),
+            &mat_stride);
     }
 
     void Renderer::cmd_trace_rays(const handles::ShaderProgram::RTRegions& sbt_regions, const std::optional<vk::Extent2D> extent) const

@@ -1,6 +1,16 @@
 #include "_common.slang"
 #include "_utils.slang"
 
+struct MaterialSettings
+{
+    float4 color;
+    float roughness;
+    float metallic;
+    float ao;
+    float emission;
+    float normal_mul;
+};
+
 // ============================================================================
 // ШЕЙДЕР ГЕНЕРАЦИИ (ЗАПУСКА) ЛУЧЕЙ
 // ============================================================================
@@ -33,6 +43,9 @@ void rayGenMain()
     RayPayload payload;
     payload.color = float3(0.0, 0.0, 0.0);
     payload.hit_position = float3(0.0, 0.0, 0.0);
+    payload.normal = float3(0.0, 0.0, 0.0);
+    payload.alpha = 0.0;
+    payload.is_hit = 0;
 
     // Трассировать луч
     TraceRay(u_tlas,
@@ -45,9 +58,11 @@ void rayGenMain()
             payload);
 
     // Запись результата
-    t_color[launch_index.xy] = float4(payload.color, 1.0);
+    t_color[launch_index.xy] = float4(payload.color, payload.alpha);
     t_geometry[launch_index.xy] = float4(payload.hit_position, 1.0);
-    t_normal[launch_index.xy] = float4(0.0, 0.0, 0.0, 1.0);
+    t_normal[launch_index.xy] = payload.is_hit != 0
+        ? float4(payload.normal * 0.5 + 0.5, 1.0)
+        : float4(0.0);
 }
 
 // ============================================================================
@@ -57,6 +72,9 @@ void rayGenMain()
 void missMain(inout RayPayload payload)
 {
     payload.color = float3(0.0, 0.0, 0.0);
+    payload.alpha = 0.0;
+    payload.normal = float3(0.0, 0.0, 0.0);
+    payload.is_hit = 0;
 }
 
 // ============================================================================
@@ -72,25 +90,60 @@ void closestHitMain(inout RayPayload payload, BuiltInTriangleIntersectionAttribu
     const uint object_index = InstanceID();
     if (object_index >= MAX_OBJECTS){
         payload.color = float3(0.0, 0.0, 0.0);
+        payload.alpha = 1.0;
+        payload.normal = float3(0.0, 0.0, 0.0);
+        payload.is_hit = 1;
         return;
     }
 
-    // Получить интерполированные данные в точке удара луча и индекс материала
-    // В случае ошибки - вернуть красный цвет
+    // Интерполированные между вершинами атрибуты в точке пересечения
     HitVertexData hit_vertex;
+    // Индекс материала
     uint material_index;
+    // TBN матрица
+    float3x3 tbn;
+
+    // Загрузить интерполированные атрибуты вершин в точке пересечения
     if (!load_interpolated_hit_vertex(
-        scene_geometries[object_index],
+        object_index,
         attributes,
         PrimitiveIndex(),
         hit_vertex,
+        tbn,
         material_index))
     {
         payload.color = float3(1.0, 0.0, 0.0);
+        payload.alpha = 1.0;
+        payload.normal = float3(0.0, 0.0, 0.0);
+        payload.is_hit = 1;
         return;
     }
 
-    //const float3 albedo = t_mat_albedo[material_index].SampleLevel(hit_vertex.uv, 0).rgb;
-    const float3 normal = hit_vertex.normal * 0.5 + 0.5;
-    payload.color = normal;
+    // Параметры материала
+    const MaterialSettings material = s_materials.Load<MaterialSettings>(material_index * pc_push.mat_stride);
+
+    // Данные из текстур
+    const float4 tex_albedo = t_mat_albedo[material_index].SampleLevel(hit_vertex.uv, 0);
+    const float3 tex_normal = t_mat_normal[material_index].SampleLevel(hit_vertex.uv, 0).rgb;
+    const float tex_roughness = t_mat_roughness[material_index].SampleLevel(hit_vertex.uv, 0).r;
+    const float tex_metallic = t_mat_metallic[material_index].SampleLevel(hit_vertex.uv, 0).r;
+    const float3 tex_emission = t_mat_emission[material_index].SampleLevel(hit_vertex.uv, 0).rgb;
+
+    // Итоговые параметры материала (с учетом текстур)
+    const float alpha = material.color.a * tex_albedo.a * hit_vertex.color.a;
+    const float3 albedo = material.color.rgb * tex_albedo.rgb * hit_vertex.color.rgb;
+    const float roughness = clamp(material.roughness * tex_roughness, 0.0, 1.0);
+    const float metallic = clamp(material.metallic * tex_metallic, 0.0, 1.0);
+    const float3 emission = material.emission * albedo * tex_emission;
+
+    // Нормаль с учетом карты нормалей
+    float3 normal = normalize(tex_normal * 2.0 - 1.0);
+    normal.xy *= material.normal_mul;
+    normal = normalize(normal);
+    normal = normalize(mul(tbn, normal));
+
+    payload.color = albedo;
+    payload.normal = normal;
+    payload.alpha = alpha;
+    payload.is_hit = 1;
 }

@@ -969,7 +969,7 @@
       },
       "textures": [{
         "type" : "eAlbedoColor",
-        "path" : "textures/ceiling/ceilig_diff.png:v1",
+        "path" : "textures/ceiling/ceiling_diff.png:v1",
         "filter" : "eLinear"
       }, {
         "type" : "eNormal",
@@ -1000,5 +1000,5 @@
     ]
   },
 
-  "initial_scene": "scenes/barrels.json"
+  "initial_scene": "scenes/room.json"
 }

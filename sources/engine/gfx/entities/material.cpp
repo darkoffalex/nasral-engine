@@ -78,6 +78,9 @@ namespace nasral::gfx
             {},
             {});
 
+        // Запросить сразу (временное решение в целях отладки)
+        ecs->add_components_immediate<res::RequestComponent>(id, {});
+
         return ecs->as_view<MaterialView>(id).value();
     }
 

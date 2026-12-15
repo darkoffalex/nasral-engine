@@ -26,11 +26,21 @@ struct CameraData
     float rt_t_max;
 };
 
+// Данные трансформаций объектов сцены
+struct ObjectTransforms
+{
+    float4x4 model;
+    float4x4 normals;
+};
+
 // Payload, передаваемый между ray generation, miss и closest-hit шейдерами
 struct RayPayload
 {
     float3 color;
     float3 hit_position;
+    float3 normal;
+    float alpha;
+    uint is_hit;
 };
 
 // Диапазон индексов поверхности и индекс связанного материала
@@ -80,7 +90,7 @@ struct HitVertexData
     float4 color;
 };
 
-// Данные источника света (set = 3, binding = 0)
+// Данные источника света (set = 4, binding = 0)
 struct LightSource
 {
     float4 position;
@@ -95,7 +105,7 @@ struct LightSource
     uint type;
 };
 
-// Индексы активных источников света (set = 3, binding = 1)
+// Индексы активных источников света (set = 4, binding = 1)
 struct LightIndices
 {
     uint count;
@@ -103,30 +113,41 @@ struct LightIndices
 };
 
 // ============================================================================
-// Uniform-переменные и ресурсы трассировки
+// Дескрипторы, буферы и Push Constants
 // ============================================================================
 
+// Push-константы
+struct PushConstants
+{
+    uint mat_stride;
+};
+[[vk::push_constant]] PushConstants pc_push;
+
+// Матрицы камеры
 [[vk::binding(0, 0)]] ConstantBuffer<CameraData> u_camera;
 
-// Параметры материалов (set = 1, binding = 0)
-[[vk::binding(0, 1)]] ByteAddressBuffer s_materials;
+// Матрицы трансформаций объектов (set = 1, binding = 0)
+[[vk::binding(0, 1)]] StructuredBuffer<ObjectTransforms> s_objects;
 
-// Текстуры параметров материалов (set = 2, bindings = 0..6)
-[[vk::binding(0, 2)]] Sampler2D t_mat_albedo[MAX_MATERIALS];
-[[vk::binding(1, 2)]] Sampler2D t_mat_normal[MAX_MATERIALS];
-[[vk::binding(2, 2)]] Sampler2D t_mat_roughness[MAX_MATERIALS];
-[[vk::binding(3, 2)]] Sampler2D t_mat_height[MAX_MATERIALS];
-[[vk::binding(4, 2)]] Sampler2D t_mat_metallic[MAX_MATERIALS];
-[[vk::binding(5, 2)]] Sampler2D t_mat_ao[MAX_MATERIALS];
-[[vk::binding(6, 2)]] Sampler2D t_mat_emission[MAX_MATERIALS];
+// Параметры материалов (set = 2, binding = 0)
+[[vk::binding(0, 2)]] ByteAddressBuffer s_materials;
 
-// Буферы источников света и активных индексов (set = 3)
-[[vk::binding(0, 3)]] StructuredBuffer<LightSource> s_lights;
-[[vk::binding(1, 3)]] StructuredBuffer<LightIndices> s_light_indices;
+// Текстуры параметров материалов (set = 3, bindings = 0..6)
+[[vk::binding(0, 3)]] Sampler2D t_mat_albedo[MAX_MATERIALS];
+[[vk::binding(1, 3)]] Sampler2D t_mat_normal[MAX_MATERIALS];
+[[vk::binding(2, 3)]] Sampler2D t_mat_roughness[MAX_MATERIALS];
+[[vk::binding(3, 3)]] Sampler2D t_mat_height[MAX_MATERIALS];
+[[vk::binding(4, 3)]] Sampler2D t_mat_metallic[MAX_MATERIALS];
+[[vk::binding(5, 3)]] Sampler2D t_mat_ao[MAX_MATERIALS];
+[[vk::binding(6, 3)]] Sampler2D t_mat_emission[MAX_MATERIALS];
 
-// TLAS и буферы геометрии сцены, а также выходные изображения (set = 4)
-[[vk::binding(0, 4)]] RaytracingAccelerationStructure u_tlas;
-[[vk::binding(1, 4)]] StructuredBuffer<MeshGeometryInfo> scene_geometries;
-[[vk::binding(2, 4)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_color;
-[[vk::binding(3, 4)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_geometry;
-[[vk::binding(4, 4)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_normal;
+// Буферы источников света и активных индексов (set = 4)
+[[vk::binding(0, 4)]] StructuredBuffer<LightSource> s_lights;
+[[vk::binding(1, 4)]] StructuredBuffer<LightIndices> s_light_indices;
+
+// TLAS и буферы геометрии сцены, а также выходные изображения (set = 5)
+[[vk::binding(0, 5)]] RaytracingAccelerationStructure u_tlas;
+[[vk::binding(1, 5)]] StructuredBuffer<MeshGeometryInfo> s_scene_geometries;
+[[vk::binding(2, 5)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_color;
+[[vk::binding(3, 5)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_geometry;
+[[vk::binding(4, 5)]] [[vk::image_format("rgba16f")]] RWTexture2D<float4> t_normal;

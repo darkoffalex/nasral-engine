@@ -65,6 +65,7 @@ namespace nasral::gfx
     enum class UniformRaytracingDSetType : uint32_t
     {
         eViewUBO = 0,
+        eObjectUBOs,
         eMaterialUBOs,
         eMaterialTextures,
         eLightUBOs,
