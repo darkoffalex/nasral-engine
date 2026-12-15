@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <memory>
 #include <variant>
 #include <glm/glm.hpp>
@@ -30,6 +31,12 @@ namespace nasral::gfx
         glm::vec2 uv;
         glm::vec4 color;
     };
+
+    static_assert(sizeof(Vertex) == 48, "Vertex layout must match the ray tracing shader");
+    static_assert(offsetof(Vertex, pos) == 0, "Unexpected vertex position offset");
+    static_assert(offsetof(Vertex, normal) == 12, "Unexpected vertex normal offset");
+    static_assert(offsetof(Vertex, uv) == 24, "Unexpected vertex UV offset");
+    static_assert(offsetof(Vertex, color) == 32, "Unexpected vertex color offset");
 
     typedef std::tuple<
         std::vector<Vertex>,
@@ -350,6 +357,8 @@ namespace nasral::gfx
         static_assert(sizeof(Camera) % 16 == 0, "Camera size must be multiple of 16 bytes");
         static_assert(sizeof(SurfaceRange) == 16, "SurfaceRange size must be 16 bytes");
         static_assert(sizeof(MeshGeometryInfo) % 8 == 0, "MeshGeometryInfo size must be multiple of 8 bytes");
+        static_assert(offsetof(MeshGeometryInfo, surfaces) == 24, "Unexpected MeshGeometryInfo surfaces offset");
+        static_assert(sizeof(MeshGeometryInfo) == 104, "MeshGeometryInfo stride must match the ray tracing shader");
     }
 
     struct TextureBindingInfo

@@ -474,7 +474,8 @@ namespace vk::utils
                 if (!features.samplerAnisotropy
                     || !features.geometryShader
                     || !features.multiViewport
-                    || !features.fillModeNonSolid)
+                    || !features.fillModeNonSolid
+                    || !features.shaderInt64)
                 {
                     continue;
                 }
@@ -563,7 +564,8 @@ namespace vk::utils
                     .setGeometryShader(true)
                     .setMultiViewport(true)
                     .setFillModeNonSolid(true)
-                    .setIndependentBlend(true);
+                    .setIndependentBlend(true)
+                    .setShaderInt64(true);
 
             // Включить поддержку параметров отрисовки в шейдерах (BaseVertex, BaseInstance, DrawIndex)
             auto vulkan11_features = vk::PhysicalDeviceVulkan11Features()

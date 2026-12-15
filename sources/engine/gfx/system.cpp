@@ -584,6 +584,7 @@ namespace nasral::gfx
         using Handles   = MeshHandlesComponent;
         using UniformId = UniformIndexComponent;
         using Resources = res::ResourcesComponent;
+        using Mesh      = scn::MeshComponent;
         using Dirty     = DirtyHandlesComponent;
         using Loaded    = res::LoadedComponent;
 
@@ -592,7 +593,7 @@ namespace nasral::gfx
         // - Список ресурсов
         // - Грязные (не обновленные) handles
         // - Ресурсы загружены
-        for (auto&& [e, mh, ui, rsc, d_tag, l_tag] : engine()->ecs()->view<Handles, UniformId, Resources, Dirty, Loaded>())
+        for (auto&& [e, mh, ui, rsc, mesh, d_tag, l_tag] : engine()->ecs()->view<Handles, UniformId, Resources, Mesh, Dirty, Loaded>())
         {
             // Меш должен быть загружен
             if (kDebugBuild){
@@ -627,9 +628,18 @@ namespace nasral::gfx
                 geo_info.surfaces_count = std::min<uint32_t>(static_cast<uint32_t>(mesh_res->surfaces().size()), kMaxMeshMaterials);
                 for (uint32_t i = 0; i < geo_info.surfaces_count; ++i)
                 {
-                    geo_info.surfaces[i].index_offset = mesh_res->surfaces()[i].index_offset;
-                    geo_info.surfaces[i].index_count = mesh_res->surfaces()[i].index_count;
-                    geo_info.surfaces[i].material_index = mesh_res->surfaces()[i].material_index;
+                    const auto& surface = mesh_res->surfaces()[i];
+                    geo_info.surfaces[i].index_offset = surface.index_offset;
+                    geo_info.surfaces[i].index_count = surface.index_count;
+                    geo_info.surfaces[i].material_index = 0;
+                    if (i < mesh.materials.size())
+                    {
+                        // Записываем индекс материала в глобальном descriptor array, а не импортный индекс меша.
+                        if (const auto material = engine()->ecs()->as_view<MaterialView>(mesh.materials[i]); material.has_value())
+                        {
+                            geo_info.surfaces[i].material_index = material->uniform_index();
+                        }
+                    }
                     geo_info.surfaces[i].padding = 0;
                 }
                 engine()->gfx()->update_rt_geometry_info(geo_info, ui.index);

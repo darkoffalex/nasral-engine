@@ -1122,7 +1122,7 @@ namespace nasral::gfx
             // Выделить uniform буфер для описания геометрии объектов сцены (трассировка лучей)
             vk_uniform_buffers_[UniformBufferType::eRTSceneData] = std::make_unique<vk::utils::Buffer>(
                 vk_device_.get(),
-                size_align(sizeof(uniforms::MeshGeometryInfo), sbo_alignment) * kMaxObjects,
+                sizeof(uniforms::MeshGeometryInfo) * kMaxObjects,
                 vk::BufferUsageFlagBits::eStorageBuffer,
                 vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
         }
