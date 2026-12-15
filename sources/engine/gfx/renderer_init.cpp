@@ -613,21 +613,36 @@ namespace nasral::gfx
                 {
                     {
                         // binding 0: Uniform-буфер камеры (матрицы вида и проекции)
-                        {0, 1, vk::DescriptorType::eUniformBuffer, vk::ShaderStageFlagBits::eRaygenKHR}
+                        {
+                            0,
+                            1,
+                            vk::DescriptorType::eUniformBuffer,
+                            vk::ShaderStageFlagBits::eRaygenKHR | vk::ShaderStageFlagBits::eClosestHitKHR | vk::ShaderStageFlagBits::eAnyHitKHR
+                        }
                     },
                     1
                 },
                 // set = 1: (eObjectUBOs)
                 {
                     {
-                        {0, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eClosestHitKHR}
+                        {
+                            0,
+                            1,
+                            vk::DescriptorType::eStorageBuffer,
+                            vk::ShaderStageFlagBits::eClosestHitKHR
+                        }
                     },
                     1
                 },
                 // set = 2: (eMaterialUBOs)
                 {
                     {
-                        {0, 1, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eClosestHitKHR}
+                        {
+                            0,
+                            1,
+                            vk::DescriptorType::eStorageBuffer,
+                            vk::ShaderStageFlagBits::eClosestHitKHR
+                        }
                     },
                     1
                 },

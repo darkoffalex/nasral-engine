@@ -46,6 +46,7 @@ void rayGenMain()
     payload.normal = float3(0.0, 0.0, 0.0);
     payload.alpha = 0.0;
     payload.is_hit = 0;
+    payload.bounce_count = 0;
 
     // Трассировать луч
     TraceRay(u_tlas,
@@ -71,7 +72,7 @@ void rayGenMain()
 [shader("miss")]
 void missMain(inout RayPayload payload)
 {
-    payload.color = float3(0.0, 0.0, 0.0);
+    payload.color = float3(1.0, 0.0, 0.0);
     payload.alpha = 0.0;
     payload.normal = float3(0.0, 0.0, 0.0);
     payload.is_hit = 0;
@@ -84,7 +85,7 @@ void missMain(inout RayPayload payload)
 void closestHitMain(inout RayPayload payload, BuiltInTriangleIntersectionAttributes attributes)
 {
     // Положение точки пересечения
-    payload.hit_position = WorldRayOrigin() + RayTCurrent() * WorldRayDirection();
+    payload.hit_position = WorldRayOrigin() + (RayTCurrent() * WorldRayDirection());
 
     // Индекс объекта (передается вместе с TLAS instance)
     const uint object_index = InstanceID();
@@ -131,16 +132,49 @@ void closestHitMain(inout RayPayload payload, BuiltInTriangleIntersectionAttribu
 
     // Итоговые параметры материала (с учетом текстур)
     const float alpha = material.color.a * tex_albedo.a * hit_vertex.color.a;
-    const float3 albedo = material.color.rgb * tex_albedo.rgb * hit_vertex.color.rgb;
+    float3 albedo = material.color.rgb * tex_albedo.rgb * hit_vertex.color.rgb;
     const float roughness = clamp(material.roughness * tex_roughness, 0.0, 1.0);
     const float metallic = clamp(material.metallic * tex_metallic, 0.0, 1.0);
     const float3 emission = material.emission * albedo * tex_emission;
 
     // Нормаль с учетом карты нормалей
+    //float3 normal = hit_vertex.normal;
     float3 normal = normalize(tex_normal * 2.0 - 1.0);
     normal.xy *= material.normal_mul;
     normal = normalize(normal);
     normal = normalize(mul(tbn, normal));
+
+    // Металлические поверхности получают albedo из одного отраженного луча.
+    if (metallic > 0.5 && payload.bounce_count == 0)
+    {
+        float t_min = 0.001f;
+        float t_max = 10000.0f;
+
+        RayDesc reflected_ray;
+        reflected_ray.Origin = payload.hit_position + (normalize(normal) * t_min);
+        reflected_ray.Direction = normalize(reflect(WorldRayDirection(),normalize(normal)));
+        reflected_ray.TMin = t_min;
+        reflected_ray.TMax = t_max;
+
+        RayPayload reflected_payload;
+        reflected_payload.color = float3(0.0, 0.0, 0.0);
+        reflected_payload.hit_position = float3(0.0, 0.0, 0.0);
+        reflected_payload.normal = float3(0.0, 0.0, 0.0);
+        reflected_payload.alpha = 0.0;
+        reflected_payload.is_hit = 0;
+        reflected_payload.bounce_count = payload.bounce_count + 1;
+
+        TraceRay(u_tlas,
+            RAY_FLAG_NONE,
+            0xFF,
+            0,
+            0,
+            0,
+            reflected_ray,
+            reflected_payload);
+
+        albedo = reflected_payload.color;
+    }
 
     payload.color = albedo;
     payload.normal = normal;

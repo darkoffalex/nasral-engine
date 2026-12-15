@@ -456,8 +456,17 @@ namespace nasral::res
             }
 
             // 3. Создание конвейера трассировки лучей
-            // Глубина рекурсии лучей задается константой
-            constexpr uint32_t kDefaultMaxRayRecursionDepth = 1;
+            const auto properties2 = vd.physical_device().getProperties2<
+                vk::PhysicalDeviceProperties2,
+                vk::PhysicalDeviceRayTracingPipelinePropertiesKHR
+            >();
+            const auto& rt_props = properties2.get<vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>();
+            constexpr uint32_t kDefaultMaxRayRecursionDepth = 2;
+
+            if (rt_props.maxRayRecursionDepth < kDefaultMaxRayRecursionDepth)
+            {
+                throw std::runtime_error("Ray tracing pipeline requires a recursion depth of at least two");
+            }
 
             auto pipeline_info = vk::RayTracingPipelineCreateInfoKHR()
                 .setStages(shader_stages)
@@ -475,12 +484,7 @@ namespace nasral::res
 
             vk_pipeline_ = vk::UniquePipeline(result.value, {vd.logical_device()});
 
-            // 4. Запрос свойств трассировки физического устройства (размеры хэндлов и выравнивания)
-            const auto properties2 = vd.physical_device().getProperties2<
-                vk::PhysicalDeviceProperties2,
-                vk::PhysicalDeviceRayTracingPipelinePropertiesKHR
-            >();
-            const auto& rt_props = properties2.get<vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>();
+            // 4. Свойства трассировки физического устройства (размеры хэндлов и выравнивания)
 
             const uint32_t handle_size = rt_props.shaderGroupHandleSize;
             const uint32_t handle_alignment = rt_props.shaderGroupHandleAlignment;

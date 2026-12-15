@@ -60,6 +60,7 @@ float3x3 build_tbn(
     MeshVertex vertex0,
     MeshVertex vertex1,
     MeshVertex vertex2,
+    float3 normal,
     uint object_index)
 {
     // Матрица модели объекта
@@ -95,13 +96,6 @@ float3x3 build_tbn(
         f * (-deltaUV2.x * edge1.y + deltaUV1.x * edge2.y),
         f * (-deltaUV2.x * edge1.z + deltaUV1.x * edge2.z)
     ));
-
-    // Общая нормаль треугольника (используем матрицу нормалей для корректности)
-    const float3 local_normal = float3(
-        vertex0.normal_x + vertex1.normal_x + vertex2.normal_x,
-        vertex0.normal_y + vertex1.normal_y + vertex2.normal_y,
-        vertex0.normal_z + vertex1.normal_z + vertex2.normal_z);
-    const float3 normal = normalize(mul((float3x3)s_objects[object_index].normals, local_normal));
 
     // Ортогонализация Грама-Шмидта для TBN
     float3 T = normalize(tangent);
@@ -188,7 +182,7 @@ bool load_interpolated_hit_vertex(
         + float4(vertex1.color_r, vertex1.color_g, vertex1.color_b, vertex1.color_a) * barycentrics.y
         + float4(vertex2.color_r, vertex2.color_g, vertex2.color_b, vertex2.color_a) * barycentrics.z;
 
-    tbn = build_tbn(vertex0, vertex1, vertex2, object_index);
+    tbn = build_tbn(vertex0, vertex1, vertex2, hit_vertex.normal,object_index);
 
     return true;
 }

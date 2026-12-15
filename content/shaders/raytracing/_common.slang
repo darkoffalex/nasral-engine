@@ -41,6 +41,7 @@ struct RayPayload
     float3 normal;
     float alpha;
     uint is_hit;
+    uint bounce_count;
 };
 
 // Диапазон индексов поверхности и индекс связанного материала
